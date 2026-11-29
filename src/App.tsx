@@ -206,8 +206,8 @@ function TrackCard({
     <article
       className={
         featured
-          ? 'cursor-pointer overflow-hidden rounded-2xl border border-transparent bg-ink text-paper transition-colors hover:border-amber'
-          : 'cursor-pointer overflow-hidden rounded-2xl border border-line bg-paper transition-colors hover:border-clay'
+          ? 'cursor-default overflow-hidden rounded-2xl border border-transparent bg-ink text-paper transition-colors hover:border-amber [&_a]:cursor-pointer [&_button]:cursor-pointer'
+          : 'cursor-default overflow-hidden rounded-2xl border border-line bg-paper transition-colors hover:border-clay [&_a]:cursor-pointer [&_button]:cursor-pointer'
       }
     >
       <div className="flex items-center gap-3 p-3 sm:p-4">
@@ -274,14 +274,14 @@ function TrackCard({
                 type="button"
                 onClick={onRepeat}
                 aria-pressed={repeat}
-                className={`rounded-full px-2.5 py-1 text-xs ${
+                className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
                   repeat
                     ? featured
-                      ? 'bg-amber text-ink'
-                      : 'bg-ink text-paper'
+                      ? 'bg-amber text-ink hover:bg-amber/80'
+                      : 'bg-ink text-paper hover:bg-clay'
                     : featured
-                      ? 'bg-white/10 text-paper/80'
-                      : 'bg-sand text-ink/70'
+                      ? 'bg-white/10 text-paper/80 hover:bg-white/20'
+                      : 'bg-sand text-ink/70 hover:bg-line'
                 }`}
               >
                 Repeat {repeat ? 'on' : 'off'}
@@ -289,8 +289,8 @@ function TrackCard({
               <a
                 href={track.src}
                 download
-                className={`rounded-full px-2.5 py-1 text-xs ${
-                  featured ? 'bg-white/10 text-paper' : 'bg-sand text-ink'
+                className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
+                  featured ? 'bg-white/10 text-paper hover:bg-white/20' : 'bg-sand text-ink hover:bg-line'
                 }`}
               >
                 Download
@@ -360,8 +360,8 @@ function PlayButton({
       type="button"
       onClick={onPlay}
       aria-label={playing ? `Pause ${label}` : `Play ${label}`}
-      className={`grid size-11 shrink-0 place-items-center rounded-full ${
-        featured ? 'bg-amber text-ink' : 'bg-ink text-paper'
+      className={`grid size-11 shrink-0 place-items-center rounded-full transition-colors ${
+        featured ? 'bg-amber text-ink hover:bg-amber/80' : 'bg-ink text-paper hover:bg-clay'
       }`}
     >
       {playing ? <PauseIcon /> : <PlayIcon />}
@@ -473,8 +473,8 @@ function Score({ file, audio, featured }: { file: string; audio: string; feature
         type="button"
         onClick={toggleScore}
         disabled={!ready}
-        className={`mb-1 inline-flex items-center gap-1.5 text-xs disabled:opacity-40 ${
-          featured ? 'text-amber' : 'text-clay'
+        className={`mb-1 inline-flex items-center gap-1.5 text-xs transition-colors disabled:opacity-40 ${
+          featured ? 'text-amber hover:text-paper' : 'text-clay hover:text-ink'
         }`}
       >
         {scorePlaying ? <PauseIcon /> : <PlayIcon />}
