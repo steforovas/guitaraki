@@ -268,30 +268,38 @@ function TrackCard({
               </a>
             </div>
           </div>
-          <p className={`mb-1 text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>
-            {track.notes.kind === 'tab' ? 'Tab' : 'Chords'}
-          </p>
-          {track.notes.kind === 'tab' ? (
-            <pre
-              className={`overflow-x-auto font-mono text-[13px] leading-relaxed ${
-                featured ? 'text-paper/90' : 'text-ink'
-              }`}
-            >
-              {track.notes.body}
-            </pre>
-          ) : (
-            <div className="flex gap-8 overflow-x-auto">
-              {track.notes.chords.map((chord) => (
-                <div key={chord.name} className="shrink-0">
-                  <p className={`mb-2 font-mono text-[13px] ${featured ? 'text-paper' : 'text-ink'}`}>{chord.name}</p>
-                  <pre
-                    className={`font-mono text-[13px] leading-relaxed ${featured ? 'text-paper/90' : 'text-ink'}`}
-                  >
-                    {emphasizeASharp(chord.shape)}
-                  </pre>
-                </div>
-              ))}
-            </div>
+          {track.notes.kind === 'tab' && track.notes.body && (
+            <>
+              <p className={`mb-1 text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>
+                Tab
+              </p>
+              <pre
+                className={`overflow-x-auto font-mono text-[13px] leading-relaxed ${
+                  featured ? 'text-paper/90' : 'text-ink'
+                }`}
+              >
+                {track.notes.body}
+              </pre>
+            </>
+          )}
+          {track.notes.kind === 'chords' && (
+            <>
+              <p className={`mb-1 text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>
+                Chords
+              </p>
+              <div className="flex gap-8 overflow-x-auto">
+                {track.notes.chords.map((chord) => (
+                  <div key={chord.name} className="shrink-0">
+                    <p className={`mb-2 font-mono text-[13px] ${featured ? 'text-paper' : 'text-ink'}`}>{chord.name}</p>
+                    <pre
+                      className={`font-mono text-[13px] leading-relaxed ${featured ? 'text-paper/90' : 'text-ink'}`}
+                    >
+                      {emphasizeASharp(chord.shape)}
+                    </pre>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
           {missing && (
             <p className={`mt-3 text-xs ${featured ? 'text-amber' : 'text-clay'}`}>
