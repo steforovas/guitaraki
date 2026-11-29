@@ -206,8 +206,8 @@ function TrackCard({
     <article
       className={
         featured
-          ? 'overflow-hidden rounded-2xl bg-ink text-paper'
-          : 'overflow-hidden rounded-2xl border border-line bg-paper'
+          ? 'cursor-pointer overflow-hidden rounded-2xl border border-transparent bg-ink text-paper transition-colors hover:border-amber'
+          : 'cursor-pointer overflow-hidden rounded-2xl border border-line bg-paper transition-colors hover:border-clay'
       }
     >
       <div className="flex items-center gap-3 p-3 sm:p-4">
