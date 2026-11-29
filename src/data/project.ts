@@ -1,4 +1,6 @@
-export type NoteKind = 'tab' | 'chords'
+export type Notes =
+  | { kind: 'tab'; body: string }
+  | { kind: 'chords'; chords: { name: string; shape: string }[] }
 
 export type Track = {
   id: string
@@ -6,10 +8,9 @@ export type Track = {
   description: string
   src: string
   role: 'backing' | 'riff'
-  notes: {
-    kind: NoteKind
-    body: string
-  }
+  alternateTuning: boolean
+  tuning: string | null
+  notes: Notes
 }
 
 export type Project = {
@@ -19,26 +20,39 @@ export type Project = {
   tracks: Track[]
 }
 
-// drop matching wav files in public/audio. paths stay relative to the site root.
+// audio files live in public/audio. paths stay relative to the site root.
 export const project: Project = {
-  id: 'blues-in-a',
-  title: 'Blues in A',
-  description: 'A slow shuffle. Learn each riff on its own, then play it over the band.',
+  id: 'track-1',
+  title: 'Track 1',
+  description: 'Learn each riff on its own, then play it over the backing track.',
   tracks: [
     {
       id: 'backing',
       role: 'backing',
-      title: 'Full band',
-      description: 'The whole tune, no lead guitar.',
-      src: '/audio/backing.wav',
+      alternateTuning: true,
+      tuning: 'E A# G D A E',
+      title: 'backing',
+      description: 'Two chords: Gm6/9 and Gm9.',
+      src: '/audio/track-1/backing.mp3',
       notes: {
         kind: 'chords',
-        body: 'A7  |  D7  |  A7  |  A7\nD7  |  D7  |  A7  |  A7\nE7  |  D7  |  A7  |  E7',
+        chords: [
+          {
+            name: 'Gm6/9',
+            shape: 'E  |-1-\nA# |-0-\nG  |-0-\nD  |-0-\nA  |-0-\nE  |-3-',
+          },
+          {
+            name: 'Gm9',
+            shape: 'E  |-0-\nA# |-0-\nG  |-0-\nD  |-0-\nA  |-0-\nE  |-3-',
+          },
+        ],
       },
     },
     {
       id: 'intro',
       role: 'riff',
+      alternateTuning: false,
+      tuning: null,
       title: 'Intro lick',
       description: 'Opens the tune. Two bars, then the band comes in.',
       src: '/audio/intro.wav',
@@ -50,6 +64,8 @@ export const project: Project = {
     {
       id: 'verse',
       role: 'riff',
+      alternateTuning: false,
+      tuning: null,
       title: 'Verse rhythm',
       description: 'The shuffle you play under the verse.',
       src: '/audio/verse.wav',
@@ -61,6 +77,8 @@ export const project: Project = {
     {
       id: 'turnaround',
       role: 'riff',
+      alternateTuning: false,
+      tuning: null,
       title: 'Turnaround',
       description: 'Last two bars of the form. Lands back on A.',
       src: '/audio/turnaround.wav',
@@ -72,6 +90,8 @@ export const project: Project = {
     {
       id: 'chorus',
       role: 'riff',
+      alternateTuning: false,
+      tuning: null,
       title: 'Chorus hook',
       description: 'The line everyone sings. Keep it short.',
       src: '/audio/chorus.wav',
@@ -83,6 +103,8 @@ export const project: Project = {
     {
       id: 'solo',
       role: 'riff',
+      alternateTuning: false,
+      tuning: null,
       title: 'Solo phrase',
       description: 'One phrase from the solo. Repeat it until it sits in time.',
       src: '/audio/solo.wav',
@@ -94,12 +116,14 @@ export const project: Project = {
     {
       id: 'ending',
       role: 'riff',
+      alternateTuning: false,
+      tuning: null,
       title: 'Ending',
       description: 'The last hit. Stop with the band.',
       src: '/audio/ending.wav',
       notes: {
         kind: 'chords',
-        body: 'A7   ·   ·   ·\n(hold, then stop together)',
+        chords: [{ name: 'A7', shape: 'hold, then stop together' }],
       },
     },
   ],

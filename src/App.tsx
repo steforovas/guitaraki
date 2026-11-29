@@ -11,6 +11,8 @@ function App() {
   const [playing, setPlaying] = useState(false)
   const [repeat, setRepeat] = useState(true)
   const [missingId, setMissingId] = useState<string | null>(null)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(0)
 
   const activeIdRef = useRef<string | null>(null)
 
@@ -24,13 +26,19 @@ function App() {
       setPlaying(false)
       setMissingId(activeIdRef.current)
     }
+    const onTime = () => setCurrentTime(audio.currentTime)
+    const onMeta = () => setDuration(Number.isFinite(audio.duration) ? audio.duration : 0)
     audio.addEventListener('ended', onEnded)
     audio.addEventListener('error', onError)
+    audio.addEventListener('timeupdate', onTime)
+    audio.addEventListener('loadedmetadata', onMeta)
 
     return () => {
       audio.pause()
       audio.removeEventListener('ended', onEnded)
       audio.removeEventListener('error', onError)
+      audio.removeEventListener('timeupdate', onTime)
+      audio.removeEventListener('loadedmetadata', onMeta)
     }
   }, [])
 
@@ -54,6 +62,8 @@ function App() {
     audio.src = track.src
     audio.loop = repeat
     audio.currentTime = 0
+    setCurrentTime(0)
+    setDuration(0)
     activeIdRef.current = track.id
     setActiveId(track.id)
     setOpenId(track.id)
@@ -71,6 +81,13 @@ function App() {
         setMissingId(track.id)
       },
     )
+  }
+
+  function seek(time: number) {
+    const audio = audioRef.current
+    if (!audio) return
+    audio.currentTime = time
+    setCurrentTime(time)
   }
 
   function toggleRepeat() {
@@ -97,6 +114,9 @@ function App() {
             playing={playing && activeId === backing.id}
             repeat={repeat}
             missing={missingId === backing.id}
+            currentTime={currentTime}
+            duration={duration}
+            onSeek={seek}
             onOpen={() => setOpenId(openId === backing.id ? null : backing.id)}
             onPlay={() => togglePlay(backing)}
             onRepeat={toggleRepeat}
@@ -116,6 +136,9 @@ function App() {
                 playing={playing && activeId === track.id}
                 repeat={repeat}
                 missing={missingId === track.id}
+                currentTime={currentTime}
+                duration={duration}
+                onSeek={seek}
                 onOpen={() => setOpenId(openId === track.id ? null : track.id)}
                 onPlay={() => togglePlay(track)}
                 onRepeat={toggleRepeat}
@@ -136,6 +159,9 @@ type TrackCardProps = {
   playing: boolean
   repeat: boolean
   missing: boolean
+  currentTime: number
+  duration: number
+  onSeek: (time: number) => void
   onOpen: () => void
   onPlay: () => void
   onRepeat: () => void
@@ -149,6 +175,9 @@ function TrackCard({
   playing,
   repeat,
   missing,
+  currentTime,
+  duration,
+  onSeek,
   onOpen,
   onPlay,
   onRepeat,
@@ -164,17 +193,35 @@ function TrackCard({
       <div className="flex items-center gap-3 p-3 sm:p-4">
         <PlayButton featured={featured} playing={playing} onPlay={onPlay} label={track.title} />
         <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
-          <span className="flex items-baseline justify-between gap-3">
-            <span className="font-display text-lg leading-tight">{track.title}</span>
-            {featured && (
-              <span className="shrink-0 text-[11px] tracking-[0.16em] text-amber uppercase">Backing</span>
-            )}
-          </span>
+          <span className="font-display text-lg leading-tight">{track.title}</span>
           <span className={`mt-0.5 block text-sm ${featured ? 'text-paper/65' : 'text-ink/60'}`}>
             {track.description}
           </span>
         </button>
+        {track.alternateTuning && (
+          <span className={`shrink-0 text-[11px] ${featured ? 'text-paper/40' : 'text-ink/35'}`}>Alternated tuning</span>
+        )}
       </div>
+
+      {active && !missing && (
+        <div className="px-4 pb-3">
+          <input
+            type="range"
+            min={0}
+            max={duration || 0}
+            step={0.1}
+            value={Math.min(currentTime, duration || 0)}
+            aria-label="Playback position"
+            onChange={(event) => onSeek(Number(event.target.value))}
+            className={`block w-full ${featured ? 'accent-amber' : 'accent-ink'}`}
+          />
+          <p className={`mt-1.5 text-xs ${featured ? 'text-paper/55' : 'text-ink/50'}`}>
+            {formatTime(currentTime)} / {formatTime(duration)}
+            {playing ? ' · playing' : ' · paused'}
+            {repeat ? ' · on repeat' : ''}
+          </p>
+        </div>
+      )}
 
       {open && (
         <div className={`border-t px-4 pt-3 pb-4 ${featured ? 'border-white/10' : 'border-line'}`}>
@@ -182,39 +229,69 @@ function TrackCard({
             <p className={`text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>
               {track.notes.kind === 'tab' ? 'Tab' : 'Chords'}
             </p>
-            <button
-              type="button"
-              onClick={onRepeat}
-              aria-pressed={repeat}
-              className={`rounded-full px-2.5 py-1 text-xs ${
-                repeat
-                  ? featured
-                    ? 'bg-amber text-ink'
-                    : 'bg-ink text-paper'
-                  : featured
-                    ? 'bg-white/10 text-paper/80'
-                    : 'bg-sand text-ink/70'
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onRepeat}
+                aria-pressed={repeat}
+                className={`rounded-full px-2.5 py-1 text-xs ${
+                  repeat
+                    ? featured
+                      ? 'bg-amber text-ink'
+                      : 'bg-ink text-paper'
+                    : featured
+                      ? 'bg-white/10 text-paper/80'
+                      : 'bg-sand text-ink/70'
+                }`}
+              >
+                Repeat {repeat ? 'on' : 'off'}
+              </button>
+              <a
+                href={track.src}
+                download
+                className={`rounded-full px-2.5 py-1 text-xs ${
+                  featured ? 'bg-white/10 text-paper' : 'bg-sand text-ink'
+                }`}
+              >
+                Download
+              </a>
+            </div>
+          </div>
+          {track.tuning && (
+            <p className="mb-4">
+              <span className={`block text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-amber' : 'text-clay'}`}>
+                Tuning
+              </span>
+              <span className={`mt-1 block font-mono text-sm tracking-wide ${featured ? 'text-paper' : 'text-ink'}`}>
+                {track.tuning}
+              </span>
+            </p>
+          )}
+          {track.notes.kind === 'tab' ? (
+            <pre
+              className={`overflow-x-auto font-mono text-[13px] leading-relaxed ${
+                featured ? 'text-paper/90' : 'text-ink'
               }`}
             >
-              Repeat {repeat ? 'on' : 'off'}
-            </button>
-          </div>
-          <pre
-            className={`overflow-x-auto font-mono text-[13px] leading-relaxed ${
-              featured ? 'text-paper/90' : 'text-ink'
-            }`}
-          >
-            {track.notes.body}
-          </pre>
+              {track.notes.body}
+            </pre>
+          ) : (
+            <div className="flex gap-8 overflow-x-auto">
+              {track.notes.chords.map((chord) => (
+                <div key={chord.name} className="shrink-0">
+                  <p className={`mb-2 font-mono text-[13px] ${featured ? 'text-paper' : 'text-ink'}`}>{chord.name}</p>
+                  <pre
+                    className={`font-mono text-[13px] leading-relaxed ${featured ? 'text-paper/90' : 'text-ink'}`}
+                  >
+                    {chord.shape}
+                  </pre>
+                </div>
+              ))}
+            </div>
+          )}
           {missing && (
             <p className={`mt-3 text-xs ${featured ? 'text-amber' : 'text-clay'}`}>
               Audio file not found. Add {track.src.replace('/audio/', '')} to public/audio.
-            </p>
-          )}
-          {active && !missing && playing && (
-            <p className={`mt-3 text-xs ${featured ? 'text-paper/45' : 'text-ink/45'}`}>
-              {playing ? 'Playing' : 'Paused'}
-              {repeat ? ' · loops' : ''}
             </p>
           )}
         </div>
@@ -246,6 +323,14 @@ function PlayButton({
       {playing ? <PauseIcon /> : <PlayIcon />}
     </button>
   )
+}
+
+function formatTime(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00'
+  const whole = Math.floor(seconds)
+  const minutes = Math.floor(whole / 60)
+  const rest = whole % 60
+  return `${minutes}:${rest.toString().padStart(2, '0')}`
 }
 
 function PlayIcon() {
