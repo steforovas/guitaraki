@@ -1,3 +1,4 @@
+import * as alphaTab from '@coderline/alphatab'
 import { useEffect, useRef, useState } from 'react'
 import { project, type Track } from './data/project'
 
@@ -97,7 +98,7 @@ function App() {
   }
 
   return (
-    <main className="mx-auto min-h-svh max-w-xl px-5 py-10 sm:py-16">
+    <main className="mx-auto min-h-svh max-w-6xl px-5 py-10 sm:py-16">
       <header className="mb-10">
         <p className="text-xs font-medium tracking-[0.18em] text-clay uppercase">Project</p>
         <h1 className="font-display mt-2 text-4xl leading-none text-ink">{project.title}</h1>
@@ -182,6 +183,25 @@ function TrackCard({
   onPlay,
   onRepeat,
 }: TrackCardProps) {
+  const [knownDuration, setKnownDuration] = useState(0)
+
+  useEffect(() => {
+    const audio = new Audio()
+    audio.preload = 'metadata'
+    audio.src = track.src
+    const onMeta = () => {
+      if (Number.isFinite(audio.duration)) setKnownDuration(audio.duration)
+    }
+    audio.addEventListener('loadedmetadata', onMeta)
+    return () => {
+      audio.removeEventListener('loadedmetadata', onMeta)
+      audio.src = ''
+    }
+  }, [track.src])
+
+  const shownTime = active ? currentTime : 0
+  const shownDuration = active && duration > 0 ? duration : knownDuration
+
   return (
     <article
       className={
@@ -200,22 +220,26 @@ function TrackCard({
         </button>
       </div>
 
-      {active && !missing && (
+      {!missing && (
         <div className="px-4 pb-3">
           <input
             type="range"
             min={0}
-            max={duration || 0}
+            max={shownDuration || 0}
             step={0.1}
-            value={Math.min(currentTime, duration || 0)}
+            value={Math.min(shownTime, shownDuration || 0)}
+            disabled={!active}
             aria-label="Playback position"
-            onChange={(event) => onSeek(Number(event.target.value))}
+            onChange={(event) => {
+              if (!active) return
+              onSeek(Number(event.target.value))
+            }}
             className={`block w-full ${featured ? 'accent-amber' : 'accent-ink'}`}
           />
           <p className={`mt-1.5 text-xs ${featured ? 'text-paper/55' : 'text-ink/50'}`}>
-            {formatTime(currentTime)} / {formatTime(duration)}
-            {playing ? ' · playing' : ' · paused'}
-            {repeat ? ' · on repeat' : ''}
+            {formatTime(shownTime)} / {formatTime(shownDuration)}
+            {active && (playing ? ' · playing' : ' · paused')}
+            {active && repeat ? ' · on repeat' : ''}
           </p>
         </div>
       )}
@@ -268,6 +292,14 @@ function TrackCard({
               </a>
             </div>
           </div>
+          {track.sheet && (
+            <>
+              <p className={`text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>
+                Score
+              </p>
+              <Score file={track.sheet} />
+            </>
+          )}
           {track.notes.kind === 'tab' && track.notes.body && (
             <>
               <p className={`mb-1 text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>
@@ -334,6 +366,59 @@ function PlayButton({
     >
       {playing ? <PauseIcon /> : <PlayIcon />}
     </button>
+  )
+}
+
+function Score({ file }: { file: string }) {
+  const hostRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const host = hostRef.current
+    if (!host) return
+
+    const api = new alphaTab.AlphaTabApi(host, {
+      core: { file: `${file}?t=${Date.now()}`, tracks: [0, 1], enableLazyLoading: false },
+      display: {
+        staveProfile: alphaTab.StaveProfile.Default,
+        stretchForce: 1.8,
+        justifyLastSystem: true,
+        padding: [35, 0],
+      },
+      player: { enablePlayer: false },
+    })
+
+    // the file stores notation and tab as two parts. the notation part also
+    // carries a broken tab staff, so keep standard notation there and the frets on the tab part.
+    api.scoreLoaded.on((score) => {
+      score.title = ''
+      score.subTitle = ''
+      score.music = ''
+      score.words = ''
+      score.stylesheet.globalDisplayTuning = false
+
+      const [notation, tab] = score.tracks
+      if (notation) {
+        for (const staff of notation.staves) {
+          staff.showStandardNotation = true
+          staff.showTablature = false
+        }
+      }
+      if (tab) {
+        for (const staff of tab.staves) {
+          staff.showStandardNotation = false
+          staff.showTablature = true
+        }
+      }
+    })
+
+    return () => api.destroy()
+  }, [file])
+
+  return (
+    <div
+      ref={hostRef}
+      className="score overflow-x-auto bg-paper [&_svg]:mx-auto [&_svg]:block"
+    />
   )
 }
 
