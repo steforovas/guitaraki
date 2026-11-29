@@ -198,9 +198,6 @@ function TrackCard({
             {track.description}
           </span>
         </button>
-        {track.alternateTuning && (
-          <span className={`shrink-0 text-[11px] ${featured ? 'text-paper/40' : 'text-ink/35'}`}>Alternated tuning</span>
-        )}
       </div>
 
       {active && !missing && (
@@ -224,12 +221,26 @@ function TrackCard({
       )}
 
       {open && (
-        <div className={`border-t px-4 pt-3 pb-4 ${featured ? 'border-white/10' : 'border-line'}`}>
-          <div className="mb-3 flex items-center justify-between">
-            <p className={`text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>
-              {track.notes.kind === 'tab' ? 'Tab' : 'Chords'}
-            </p>
-            <div className="flex items-center gap-2">
+        <div className={`border-t px-4 pt-2 pb-4 ${featured ? 'border-white/10' : 'border-line'}`}>
+          <div className="mb-2 flex items-start justify-between gap-3">
+            {track.tuning ? (
+              <p className="min-w-0">
+                <span className={`block text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-amber' : 'text-clay'}`}>
+                  Tuning
+                </span>
+                {track.alternateTuning && (
+                  <span className={`mt-0.5 block text-xs ${featured ? 'text-paper/70' : 'text-ink/60'}`}>
+                    Alternated tuning
+                  </span>
+                )}
+                <span className={`mt-0.5 block font-mono text-sm tracking-wide ${featured ? 'text-paper' : 'text-ink'}`}>
+                  {emphasizeASharp(track.tuning)}
+                </span>
+              </p>
+            ) : (
+              <span />
+            )}
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={onRepeat}
@@ -257,16 +268,9 @@ function TrackCard({
               </a>
             </div>
           </div>
-          {track.tuning && (
-            <p className="mb-4">
-              <span className={`block text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-amber' : 'text-clay'}`}>
-                Tuning
-              </span>
-              <span className={`mt-1 block font-mono text-sm tracking-wide ${featured ? 'text-paper' : 'text-ink'}`}>
-                {track.tuning}
-              </span>
-            </p>
-          )}
+          <p className={`mb-1 text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>
+            {track.notes.kind === 'tab' ? 'Tab' : 'Chords'}
+          </p>
           {track.notes.kind === 'tab' ? (
             <pre
               className={`overflow-x-auto font-mono text-[13px] leading-relaxed ${
@@ -283,7 +287,7 @@ function TrackCard({
                   <pre
                     className={`font-mono text-[13px] leading-relaxed ${featured ? 'text-paper/90' : 'text-ink'}`}
                   >
-                    {chord.shape}
+                    {emphasizeASharp(chord.shape)}
                   </pre>
                 </div>
               ))}
@@ -322,6 +326,12 @@ function PlayButton({
     >
       {playing ? <PauseIcon /> : <PlayIcon />}
     </button>
+  )
+}
+
+function emphasizeASharp(text: string) {
+  return text.split(/(A#)/).map((part, index) =>
+    part === 'A#' ? <strong key={index}>{part}</strong> : <span key={index}>{part}</span>,
   )
 }
 

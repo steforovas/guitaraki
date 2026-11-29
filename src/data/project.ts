@@ -30,7 +30,7 @@ export const project: Project = {
       id: 'backing',
       role: 'backing',
       alternateTuning: true,
-      tuning: 'E A# G D A E',
+      tuning: 'E A D G A# E',
       title: 'backing',
       description: 'Two chords: Gm6/9 and Gm9.',
       src: '/audio/track-1/backing.mp3',
