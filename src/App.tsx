@@ -217,6 +217,11 @@ function TrackCard({
           <span className={`mt-0.5 block text-sm ${featured ? 'text-paper/65' : 'text-ink/60'}`}>
             {track.description}
           </span>
+          {track.startsAt && (
+            <span className={`mt-1 block text-xs ${featured ? 'text-paper/55' : 'text-ink/50'}`}>
+              Starts at {track.startsAt}
+            </span>
+          )}
         </button>
       </div>
 
@@ -292,13 +297,8 @@ function TrackCard({
               </a>
             </div>
           </div>
-          {track.sheet && (
-            <>
-              <p className={`text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>
-                Score
-              </p>
-              <Score file={track.sheet} />
-            </>
+          {track.sheet && track.sheetAudio && (
+            <Score file={track.sheet} audio={track.sheetAudio} featured={featured} />
           )}
           {track.notes.kind === 'tab' && track.notes.body && (
             <>
@@ -369,33 +369,46 @@ function PlayButton({
   )
 }
 
-function Score({ file }: { file: string }) {
+function Score({ file, audio, featured }: { file: string; audio: string; featured?: boolean }) {
   const hostRef = useRef<HTMLDivElement>(null)
+  const apiRef = useRef<alphaTab.AlphaTabApi | null>(null)
+  const [scorePlaying, setScorePlaying] = useState(false)
+  const [ready, setReady] = useState(false)
 
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
 
-    const api = new alphaTab.AlphaTabApi(host, {
-      core: { file: `${file}?t=${Date.now()}`, tracks: [0, 1], enableLazyLoading: false },
+    let disposed = false
+    let api: alphaTab.AlphaTabApi | null = null
+
+    api = new alphaTab.AlphaTabApi(host, {
+      core: { tracks: [0, 1], enableLazyLoading: false },
       display: {
         staveProfile: alphaTab.StaveProfile.Default,
         stretchForce: 1.8,
         justifyLastSystem: true,
         padding: [35, 0],
       },
-      player: { enablePlayer: false },
+      player: {
+        playerMode: alphaTab.PlayerMode.EnabledBackingTrack,
+        enableCursor: true,
+        scrollMode: alphaTab.ScrollMode.Off,
+      },
     })
+    apiRef.current = api
 
-    // the file stores notation and tab as two parts. the notation part also
-    // carries a broken tab staff, so keep standard notation there and the frets on the tab part.
     api.scoreLoaded.on((score) => {
       score.title = ''
       score.subTitle = ''
       score.music = ''
       score.words = ''
       score.stylesheet.globalDisplayTuning = false
+      score.stylesheet.singleTrackTrackNamePolicy = alphaTab.model.TrackNamePolicy.Hidden
+      score.stylesheet.multiTrackTrackNamePolicy = alphaTab.model.TrackNamePolicy.Hidden
 
+      // the file stores notation and tab as two parts. the notation part also
+      // carries a broken tab staff, so keep standard notation there and the frets on the tab part.
       const [notation, tab] = score.tracks
       if (notation) {
         for (const staff of notation.staves) {
@@ -411,14 +424,64 @@ function Score({ file }: { file: string }) {
       }
     })
 
-    return () => api.destroy()
-  }, [file])
+    api.playerReady.on(() => {
+      if (!disposed) setReady(true)
+    })
+    api.playerStateChanged.on((args) => {
+      if (!disposed) setScorePlaying(args.state === 1)
+    })
+
+    async function load() {
+      const [scoreResponse, audioResponse] = await Promise.all([fetch(`${file}?t=${Date.now()}`), fetch(audio)])
+      if (!scoreResponse.ok || !audioResponse.ok || disposed || !api) return
+
+      const score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(await scoreResponse.arrayBuffer()))
+      const backingTrack = new alphaTab.model.BackingTrack()
+      backingTrack.rawAudioFile = new Uint8Array(await audioResponse.arrayBuffer())
+      score.backingTrack = backingTrack
+      score.applyFlatSyncPoints([
+        { barIndex: 0, barPosition: 0, barOccurence: 0, millisecondOffset: 0 },
+      ])
+
+      if (disposed) return
+      api.load(score, [0, 1])
+    }
+
+    load()
+
+    return () => {
+      disposed = true
+      api?.destroy()
+      apiRef.current = null
+    }
+  }, [file, audio])
+
+  function toggleScore() {
+    const api = apiRef.current
+    if (!api) return
+    if (scorePlaying) {
+      api.pause()
+      return
+    }
+    api.play()
+  }
 
   return (
-    <div
-      ref={hostRef}
-      className="score overflow-x-auto bg-paper [&_svg]:mx-auto [&_svg]:block"
-    />
+    <div>
+      <p className={`text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>Score</p>
+      <button
+        type="button"
+        onClick={toggleScore}
+        disabled={!ready}
+        className={`mb-1 inline-flex items-center gap-1.5 text-xs disabled:opacity-40 ${
+          featured ? 'text-amber' : 'text-clay'
+        }`}
+      >
+        {scorePlaying ? <PauseIcon /> : <PlayIcon />}
+        {scorePlaying ? 'Pause' : 'Follow along'}
+      </button>
+      <div ref={hostRef} className="score overflow-x-auto bg-paper [&_svg]:mx-auto [&_svg]:block" />
+    </div>
   )
 }
 

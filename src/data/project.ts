@@ -11,6 +11,8 @@ export type Track = {
   alternateTuning: boolean
   tuning: string | null
   sheet: string | null
+  sheetAudio: string | null
+  startsAt: string | null
   notes: Notes
 }
 
@@ -33,6 +35,8 @@ export const project: Project = {
       alternateTuning: true,
       tuning: 'E A D G A# E',
       sheet: null,
+      sheetAudio: null,
+      startsAt: null,
       title: 'Backing track',
       description: 'Two chords: Gm6/9 and Gm9.',
       src: '/audio/track-1/backing.mp3',
@@ -56,6 +60,8 @@ export const project: Project = {
       alternateTuning: false,
       tuning: 'E A D G B E',
       sheet: '/audio/track-1/riff-1.mxl',
+      sheetAudio: '/audio/track-1/riff-1-trimmed.mp3',
+      startsAt: '0:08',
       title: 'Riff 1',
       description: 'The first riff.',
       src: '/audio/track-1/riff-1.mp3',
