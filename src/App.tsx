@@ -101,7 +101,7 @@ function App() {
     <main className="mx-auto min-h-svh max-w-6xl px-5 py-10 sm:py-16">
       <header className="mb-10">
         <p className="text-xs font-medium tracking-[0.18em] text-clay uppercase">Project</p>
-        <h1 className="font-display mt-2 text-4xl leading-none text-ink">{project.title}</h1>
+        <h1 className="font-display mt-2 text-4xl leading-none font-semibold tracking-tight text-ink">{project.title}</h1>
         <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ink/70">{project.description}</p>
       </header>
 
