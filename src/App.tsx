@@ -383,7 +383,13 @@ function Score({ file, audio, featured }: { file: string; audio: string; feature
     let api: alphaTab.AlphaTabApi | null = null
 
     api = new alphaTab.AlphaTabApi(host, {
-      core: { tracks: [0, 1], enableLazyLoading: false },
+      core: {
+        tracks: [1],
+        enableLazyLoading: false,
+        useWorkers: false,
+        // the bundled script lives in /assets, so the default font path 404s
+        fontDirectory: '/font/',
+      },
       display: {
         staveProfile: alphaTab.StaveProfile.Default,
         stretchForce: 1.8,
@@ -407,23 +413,21 @@ function Score({ file, audio, featured }: { file: string; audio: string; feature
       score.stylesheet.singleTrackTrackNamePolicy = alphaTab.model.TrackNamePolicy.Hidden
       score.stylesheet.multiTrackTrackNamePolicy = alphaTab.model.TrackNamePolicy.Hidden
 
-      // the file stores notation and tab as two parts. the notation part also
-      // carries a broken tab staff, so keep standard notation there and the frets on the tab part.
-      const [notation, tab] = score.tracks
-      if (notation) {
-        for (const staff of notation.staves) {
-          staff.showStandardNotation = true
-          staff.showTablature = false
-        }
-      }
+      // part 1 declares 5 staff lines and 6 tunings, so its fret numbers sit on the
+      // wrong strings. part 2 is a real 6-string tab with the same pitches, so show
+      // both staves from that part. its clef is TAB only; the octave mark matches
+      // how the notation part is written.
+      const tab = score.tracks[1]
       if (tab) {
         for (const staff of tab.staves) {
-          staff.showStandardNotation = false
+          staff.showStandardNotation = true
           staff.showTablature = true
+          for (const bar of staff.bars) {
+            bar.clefOttava = 3
+          }
         }
       }
     })
-
     api.playerReady.on(() => {
       if (!disposed) setReady(true)
     })
@@ -444,7 +448,7 @@ function Score({ file, audio, featured }: { file: string; audio: string; feature
       ])
 
       if (disposed) return
-      api.load(score, [0, 1])
+      api.load(score, [1])
     }
 
     load()
