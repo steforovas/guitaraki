@@ -1,8 +1,8 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-display: 'Fraunces', serif;
-  --font-sans: 'Outfit', sans-serif;
+  --font-display: 'IBM Plex Serif', serif;
+  --font-sans: 'IBM Plex Sans', sans-serif;
   --color-ink: #1c1612;
   --color-paper: #fbf7f1;
   --color-sand: #efe6d8;
@@ -29,7 +29,7 @@ body {
 
 .score .at-cursor-beat {
   background: #c46b2c;
-  width: 3px;
+  width: 2px;
 }
 
 .score .at-highlight {

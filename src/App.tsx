@@ -206,8 +206,8 @@ function TrackCard({
     <article
       className={
         featured
-          ? 'cursor-default overflow-hidden rounded-2xl border border-transparent bg-ink text-paper transition-colors hover:border-amber [&_a]:cursor-pointer [&_button]:cursor-pointer'
-          : 'cursor-default overflow-hidden rounded-2xl border border-line bg-paper transition-colors hover:border-clay [&_a]:cursor-pointer [&_button]:cursor-pointer'
+          ? 'cursor-default overflow-hidden rounded-md border border-transparent bg-ink text-paper transition-colors hover:border-line [&_a]:cursor-pointer [&_button]:cursor-pointer'
+          : 'cursor-default overflow-hidden rounded-md border border-line bg-paper transition-colors hover:border-ink/40 [&_a]:cursor-pointer [&_button]:cursor-pointer'
       }
     >
       <div className="flex items-center gap-3 p-3 sm:p-4">
@@ -239,7 +239,7 @@ function TrackCard({
               if (!active) return
               onSeek(Number(event.target.value))
             }}
-            className={`block w-full ${featured ? 'accent-amber' : 'accent-ink'}`}
+            className={`block w-full ${featured ? 'accent-paper' : 'accent-ink'}`}
           />
           <p className={`mt-1.5 text-xs ${featured ? 'text-paper/55' : 'text-ink/50'}`}>
             {formatTime(shownTime)} / {formatTime(shownDuration)}
@@ -277,7 +277,7 @@ function TrackCard({
                 className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
                   repeat
                     ? featured
-                      ? 'bg-amber text-ink hover:bg-amber/80'
+                      ? 'bg-paper text-ink hover:bg-paper/80'
                       : 'bg-ink text-paper hover:bg-clay'
                     : featured
                       ? 'bg-white/10 text-paper/80 hover:bg-white/20'
@@ -361,7 +361,7 @@ function PlayButton({
       onClick={onPlay}
       aria-label={playing ? `Pause ${label}` : `Play ${label}`}
       className={`grid size-11 shrink-0 place-items-center rounded-full transition-colors ${
-        featured ? 'bg-amber text-ink hover:bg-amber/80' : 'bg-ink text-paper hover:bg-clay'
+        featured ? 'bg-paper text-ink hover:bg-paper/80' : 'bg-ink text-paper hover:bg-clay'
       }`}
     >
       {playing ? <PauseIcon /> : <PlayIcon />}
