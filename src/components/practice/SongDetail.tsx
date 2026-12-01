@@ -13,7 +13,8 @@ type SongDetailProps = {
 export function SongDetail({ project, onBack }: SongDetailProps) {
   const { locale, t } = useLocale()
   const audioRef = useRef<HTMLAudioElement | null>(null)
-  const [openId, setOpenId] = useState<string | null>(null)
+  const backing = project.tracks.find((track) => track.role === 'backing')
+  const riffs = project.tracks.filter((track) => track.role === 'riff')
   const [activeId, setActiveId] = useState<string | null>(null)
   const [playing, setPlaying] = useState(false)
   const [repeat, setRepeat] = useState(true)
@@ -22,8 +23,6 @@ export function SongDetail({ project, onBack }: SongDetailProps) {
   const [duration, setDuration] = useState(0)
 
   const activeIdRef = useRef<string | null>(null)
-  const backing = project.tracks.find((track) => track.role === 'backing')
-  const riffs = project.tracks.filter((track) => track.role === 'riff')
 
   useEffect(() => {
     const audio = new Audio()
@@ -62,7 +61,6 @@ export function SongDetail({ project, onBack }: SongDetailProps) {
     setDuration(0)
     activeIdRef.current = track.id
     setActiveId(track.id)
-    setOpenId(track.id)
 
     const seekThenPlay = () => {
       audio.currentTime = time
@@ -166,7 +164,6 @@ export function SongDetail({ project, onBack }: SongDetailProps) {
           <TrackCard
             track={backing}
             featured
-            open={openId === backing.id}
             active={activeId === backing.id}
             playing={playing && activeId === backing.id}
             repeat={repeat}
@@ -174,7 +171,6 @@ export function SongDetail({ project, onBack }: SongDetailProps) {
             currentTime={currentTime}
             duration={duration}
             onSeek={seek}
-            onOpen={() => setOpenId(openId === backing.id ? null : backing.id)}
             onPlay={() => togglePlay(backing)}
             onPlayFrom={(time) => playFrom(backing, time)}
             onRepeat={toggleRepeat}
@@ -189,7 +185,6 @@ export function SongDetail({ project, onBack }: SongDetailProps) {
             <li key={track.id}>
               <TrackCard
                 track={track}
-                open={openId === track.id}
                 active={activeId === track.id}
                 playing={playing && activeId === track.id}
                 repeat={repeat}
@@ -197,7 +192,6 @@ export function SongDetail({ project, onBack }: SongDetailProps) {
                 currentTime={currentTime}
                 duration={duration}
                 onSeek={seek}
-                onOpen={() => setOpenId(openId === track.id ? null : track.id)}
                 onPlay={() => togglePlay(track)}
                 onPlayFrom={(time) => playFrom(track, time)}
                 onRepeat={toggleRepeat}

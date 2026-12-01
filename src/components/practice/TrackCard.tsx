@@ -10,7 +10,6 @@ import { Score } from './Score'
 type TrackCardProps = {
   track: Track
   featured?: boolean
-  open: boolean
   active: boolean
   playing: boolean
   repeat: boolean
@@ -18,7 +17,6 @@ type TrackCardProps = {
   currentTime: number
   duration: number
   onSeek: (time: number) => void
-  onOpen: () => void
   onPlay: () => void
   onPlayFrom: (time: number) => void
   onRepeat: () => void
@@ -27,7 +25,6 @@ type TrackCardProps = {
 export function TrackCard({
   track,
   featured,
-  open,
   active,
   playing,
   repeat,
@@ -35,7 +32,6 @@ export function TrackCard({
   currentTime,
   duration,
   onSeek,
-  onOpen,
   onPlay,
   onPlayFrom,
   onRepeat,
@@ -73,9 +69,7 @@ export function TrackCard({
       <div className="flex items-center gap-3 p-3 sm:p-4">
         <PlayButton featured={featured} playing={playing} onPlay={onPlay} label={title} />
         <div className="min-w-0 flex-1">
-          <button type="button" onClick={onOpen} className="w-full text-left">
-            <span className="font-display text-lg leading-tight">{title}</span>
-          </button>
+          <p className="font-display text-lg leading-tight">{title}</p>
           {track.startsAt && startsAtSeconds !== null && (
             <p className={`mt-1 text-xs ${featured ? 'text-paper/55' : 'text-ink/50'}`}>
               {t.startsAt}{' '}
@@ -127,104 +121,102 @@ export function TrackCard({
         </div>
       )}
 
-      {open && (
-        <div className={`border-t px-4 pt-2 pb-4 ${featured ? 'border-white/10' : 'border-line'}`}>
-          <div className="mb-2 flex items-start justify-between gap-3">
-            {track.tuning ? (
-              <p className="min-w-0">
-                <span className={`block text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-amber' : 'text-clay'}`}>
-                  {t.tuning}
-                </span>
-                <span className={`mt-0.5 block font-mono text-sm tracking-wide ${featured ? 'text-paper' : 'text-ink'}`}>
-                  {emphasizeASharp(track.tuning)}
-                </span>
-                <span className={`mt-1 block text-xs ${featured ? 'text-paper/45' : 'text-ink/45'}`}>
-                  #{tagLabel(t, track.alternateTuning ? 'alternate' : 'standard')}
-                </span>
-              </p>
-            ) : (
-              <span />
-            )}
-            <div className="flex shrink-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={onRepeat}
-                aria-pressed={repeat}
-                className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
-                  repeat
-                    ? featured
-                      ? 'bg-paper text-ink hover:bg-paper/80'
-                      : 'bg-ink text-paper hover:bg-clay'
-                    : featured
-                      ? 'bg-white/10 text-paper/80 hover:bg-white/20'
-                      : 'bg-sand text-ink/70 hover:bg-line'
-                }`}
-              >
-                {repeat ? t.repeatOn : t.repeatOff}
-              </button>
+      <div className={`border-t px-4 pt-2 pb-4 ${featured ? 'border-white/10' : 'border-line'}`}>
+        <div className="mb-2 flex items-start justify-between gap-3">
+          {track.tuning ? (
+            <p className="min-w-0">
+              <span className={`block text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-amber' : 'text-clay'}`}>
+                {t.tuning}
+              </span>
+              <span className={`mt-0.5 block font-mono text-sm tracking-wide ${featured ? 'text-paper' : 'text-ink'}`}>
+                {emphasizeASharp(track.tuning)}
+              </span>
+              <span className={`mt-1 block text-xs ${featured ? 'text-paper/45' : 'text-ink/45'}`}>
+                #{tagLabel(t, track.alternateTuning ? 'alternate' : 'standard')}
+              </span>
+            </p>
+          ) : (
+            <span />
+          )}
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={onRepeat}
+              aria-pressed={repeat}
+              className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
+                repeat
+                  ? featured
+                    ? 'bg-paper text-ink hover:bg-paper/80'
+                    : 'bg-ink text-paper hover:bg-clay'
+                  : featured
+                    ? 'bg-white/10 text-paper/80 hover:bg-white/20'
+                    : 'bg-sand text-ink/70 hover:bg-line'
+              }`}
+            >
+              {repeat ? t.repeatOn : t.repeatOff}
+            </button>
+            <a
+              href={track.src}
+              download
+              className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
+                featured ? 'bg-white/10 text-paper hover:bg-white/20' : 'bg-sand text-ink hover:bg-line'
+              }`}
+            >
+              {t.download}
+            </a>
+            {track.pdf && (
               <a
-                href={track.src}
+                href={track.pdf}
                 download
                 className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
                   featured ? 'bg-white/10 text-paper hover:bg-white/20' : 'bg-sand text-ink hover:bg-line'
                 }`}
               >
-                {t.download}
+                {t.downloadPdf}
               </a>
-              {track.pdf && (
-                <a
-                  href={track.pdf}
-                  download
-                  className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
-                    featured ? 'bg-white/10 text-paper hover:bg-white/20' : 'bg-sand text-ink hover:bg-line'
-                  }`}
-                >
-                  {t.downloadPdf}
-                </a>
-              )}
-            </div>
+            )}
           </div>
-          {track.sheet && track.sheetAudio && <Score file={track.sheet} audio={track.sheetAudio} featured={featured} />}
-          {track.notes.kind === 'tab' && track.notes.body && (
-            <>
-              <p className={`mb-1 text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>
-                {t.tab}
-              </p>
-              <pre
-                className={`overflow-x-auto font-mono text-[13px] leading-relaxed ${
-                  featured ? 'text-paper/90' : 'text-ink'
-                }`}
-              >
-                {track.notes.body}
-              </pre>
-            </>
-          )}
-          {track.notes.kind === 'chords' && (
-            <>
-              <p className={`mb-1 text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-amber' : 'text-clay'}`}>
-                {t.chords}
-              </p>
-              <div className="flex gap-8 overflow-x-auto">
-                {track.notes.chords.map((chord) => (
-                  <div key={chord.name} className="shrink-0">
-                    <p className={`mb-2 font-mono text-[13px] ${featured ? 'text-paper' : 'text-ink'}`}>{chord.name}</p>
-                    <pre
-                      className={`font-mono text-[13px] leading-relaxed ${featured ? 'text-paper/90' : 'text-ink'}`}
-                    >
-                      {emphasizeASharp(chord.shape)}
-                    </pre>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-          {missing && (
-            <p className={`mt-3 text-xs ${featured ? 'text-amber' : 'text-clay'}`}>
-              {t.audioMissing.replace('{file}', track.src.replace('/tracks/', ''))}
-            </p>
-          )}
         </div>
-      )}
+        {track.sheet && track.sheetAudio && <Score file={track.sheet} audio={track.sheetAudio} featured={featured} />}
+        {track.notes.kind === 'tab' && track.notes.body && (
+          <>
+            <p className={`mb-1 text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>
+              {t.tab}
+            </p>
+            <pre
+              className={`overflow-x-auto font-mono text-[13px] leading-relaxed ${
+                featured ? 'text-paper/90' : 'text-ink'
+              }`}
+            >
+              {track.notes.body}
+            </pre>
+          </>
+        )}
+        {track.notes.kind === 'chords' && (
+          <>
+            <p className={`mb-1 text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-amber' : 'text-clay'}`}>
+              {t.chords}
+            </p>
+            <div className="flex gap-8 overflow-x-auto">
+              {track.notes.chords.map((chord) => (
+                <div key={chord.name} className="shrink-0">
+                  <p className={`mb-2 font-mono text-[13px] ${featured ? 'text-paper' : 'text-ink'}`}>{chord.name}</p>
+                  <pre
+                    className={`font-mono text-[13px] leading-relaxed ${featured ? 'text-paper/90' : 'text-ink'}`}
+                  >
+                    {emphasizeASharp(chord.shape)}
+                  </pre>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+        {missing && (
+          <p className={`mt-3 text-xs ${featured ? 'text-amber' : 'text-clay'}`}>
+            {t.audioMissing.replace('{file}', track.src.replace('/tracks/', ''))}
+          </p>
+        )}
+      </div>
     </article>
   )
 }
