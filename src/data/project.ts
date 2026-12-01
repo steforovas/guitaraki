@@ -136,7 +136,10 @@ export const project: Project = {
       startsAt: '0:10',
       tags: ['pentatonic'],
       title: { en: 'Riff 4', el: 'Riff 4' },
-      description: { en: '', el: '' },
+      description: {
+        en: 'Practice pull-offs and slides on the last notes of the riff.',
+        el: 'Εξάσκηση στο pull και slide στις τελευταίες νότες του riff.',
+      },
       src: `${trackRoot}/audio/riff-4.mp3`,
       notes: {
         kind: 'tab',
