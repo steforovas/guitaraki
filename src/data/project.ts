@@ -48,7 +48,7 @@ export const project: Project = {
       pdf: null,
       startsAt: null,
       tag: null,
-      title: { en: 'Backing track', el: 'Backing track' },
+      title: { en: 'Backing track in Gm', el: 'Backing track σε Gm' },
       description: {
         en: 'Two chords: Gm6/9 and Gm9.',
         el: 'Δύο συγχορδίες: Gm6/9 και Gm9.',
