@@ -4,6 +4,8 @@ import type { Messages } from './messages'
 export function tagLabel(t: Messages, tag: string) {
   if (tag === 'pentatonic') return t.tagPentatonic
   if (tag === 'arpeggio') return t.tagArpeggio
+  if (tag === 'chromatic') return t.tagChromatic
+  if (tag === 'minor') return t.tagMinor
   return tag
 }
 

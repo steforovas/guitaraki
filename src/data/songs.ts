@@ -33,9 +33,12 @@ export const songs: Song[] = [
   {
     id: 'track-2',
     title: { en: 'People are lazy', el: 'People are lazy' },
-    description: { en: 'Coming soon.', el: 'Έρχεται σύντομα.' },
+    description: {
+      en: 'A piece in Gm for learning the chromatic and minor scales.',
+      el: 'Κομμάτι σε Gm για εκμάθηση της χρωματικής και της μινόρε κλίμακας.',
+    },
     available: false,
-    tags: ['pentatonic'],
+    tags: ['chromatic', 'minor'],
     difficulty: 'beginner',
     hand: 'right',
     project: null,

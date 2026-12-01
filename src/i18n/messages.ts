@@ -47,6 +47,8 @@ export const messages = {
 
     tagPentatonic: 'pentatonic',
     tagArpeggio: 'arpeggio',
+    tagChromatic: 'chromatic',
+    tagMinor: 'minor',
     difficultyBeginner: 'beginner',
     difficultyIntermediate: 'intermediate',
     difficultyAdvanced: 'advanced',
@@ -98,6 +100,8 @@ export const messages = {
 
     tagPentatonic: 'πεντατονική',
     tagArpeggio: 'αρπέζιο',
+    tagChromatic: 'χρωματική',
+    tagMinor: 'μινόρε',
     difficultyBeginner: 'αρχάριο',
     difficultyIntermediate: 'μεσαίο',
     difficultyAdvanced: 'προχωρημένο',
