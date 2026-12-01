@@ -51,6 +51,46 @@ export function SongDetail({ project, onBack }: SongDetailProps) {
     }
   }, [])
 
+  function startTrack(track: Track, time = 0) {
+    const audio = audioRef.current
+    if (!audio) return
+
+    setMissingId(null)
+    audio.src = track.src
+    audio.loop = repeat
+    setCurrentTime(time)
+    setDuration(0)
+    activeIdRef.current = track.id
+    setActiveId(track.id)
+    setOpenId(track.id)
+
+    const seekThenPlay = () => {
+      audio.currentTime = time
+      setCurrentTime(time)
+      audio.play().then(
+        () => {
+          if (audio.error) {
+            setPlaying(false)
+            setMissingId(track.id)
+            return
+          }
+          setPlaying(true)
+        },
+        () => {
+          setPlaying(false)
+          setMissingId(track.id)
+        },
+      )
+    }
+
+    if (audio.readyState >= 1) {
+      seekThenPlay()
+      return
+    }
+
+    audio.addEventListener('loadedmetadata', seekThenPlay, { once: true })
+  }
+
   function togglePlay(track: Track) {
     const audio = audioRef.current
     if (!audio) return
@@ -68,28 +108,25 @@ export function SongDetail({ project, onBack }: SongDetailProps) {
       return
     }
 
-    audio.src = track.src
-    audio.loop = repeat
-    audio.currentTime = 0
-    setCurrentTime(0)
-    setDuration(0)
-    activeIdRef.current = track.id
-    setActiveId(track.id)
-    setOpenId(track.id)
-    audio.play().then(
-      () => {
-        if (audio.error) {
-          setPlaying(false)
-          setMissingId(track.id)
-          return
-        }
+    startTrack(track)
+  }
+
+  function playFrom(track: Track, time: number) {
+    const audio = audioRef.current
+    if (!audio) return
+
+    if (activeId === track.id) {
+      audio.currentTime = time
+      setCurrentTime(time)
+      if (!playing) {
+        setMissingId(null)
+        audio.play().catch(() => setMissingId(track.id))
         setPlaying(true)
-      },
-      () => {
-        setPlaying(false)
-        setMissingId(track.id)
-      },
-    )
+      }
+      return
+    }
+
+    startTrack(track, time)
   }
 
   function seek(time: number) {
@@ -139,6 +176,7 @@ export function SongDetail({ project, onBack }: SongDetailProps) {
             onSeek={seek}
             onOpen={() => setOpenId(openId === backing.id ? null : backing.id)}
             onPlay={() => togglePlay(backing)}
+            onPlayFrom={(time) => playFrom(backing, time)}
             onRepeat={toggleRepeat}
           />
         </section>
@@ -161,6 +199,7 @@ export function SongDetail({ project, onBack }: SongDetailProps) {
                 onSeek={seek}
                 onOpen={() => setOpenId(openId === track.id ? null : track.id)}
                 onPlay={() => togglePlay(track)}
+                onPlayFrom={(time) => playFrom(track, time)}
                 onRepeat={toggleRepeat}
               />
             </li>

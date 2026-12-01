@@ -3,7 +3,7 @@ import type { Track } from '../../data/project'
 import { pick } from '../../i18n/messages'
 import { tagLabel } from '../../i18n/labels'
 import { useLocale } from '../../i18n/locale'
-import { emphasizeASharp, formatTime } from '../../lib/format'
+import { emphasizeASharp, formatTime, parseTime } from '../../lib/format'
 import { PauseIcon, PlayIcon } from '../icons'
 import { Score } from './Score'
 
@@ -20,6 +20,7 @@ type TrackCardProps = {
   onSeek: (time: number) => void
   onOpen: () => void
   onPlay: () => void
+  onPlayFrom: (time: number) => void
   onRepeat: () => void
 }
 
@@ -36,11 +37,13 @@ export function TrackCard({
   onSeek,
   onOpen,
   onPlay,
+  onPlayFrom,
   onRepeat,
 }: TrackCardProps) {
   const { locale, t } = useLocale()
   const [knownDuration, setKnownDuration] = useState(0)
   const title = pick(locale, track.title)
+  const startsAtSeconds = track.startsAt ? parseTime(track.startsAt) : null
 
   useEffect(() => {
     const audio = new Audio()
@@ -69,14 +72,26 @@ export function TrackCard({
     >
       <div className="flex items-center gap-3 p-3 sm:p-4">
         <PlayButton featured={featured} playing={playing} onPlay={onPlay} label={title} />
-        <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
-          <span className="font-display text-lg leading-tight">{title}</span>
-          {track.startsAt && (
-            <span className={`mt-1 block text-xs ${featured ? 'text-paper/55' : 'text-ink/50'}`}>
-              {t.startsAt} <strong className={featured ? 'text-paper/80' : 'text-ink/75'}>{track.startsAt}</strong>
-            </span>
+        <div className="min-w-0 flex-1">
+          <button type="button" onClick={onOpen} className="w-full text-left">
+            <span className="font-display text-lg leading-tight">{title}</span>
+          </button>
+          {track.startsAt && startsAtSeconds !== null && (
+            <p className={`mt-1 text-xs ${featured ? 'text-paper/55' : 'text-ink/50'}`}>
+              {t.startsAt}{' '}
+              <button
+                type="button"
+                onClick={() => onPlayFrom(startsAtSeconds)}
+                aria-label={`${t.playTrack} ${title} ${track.startsAt}`}
+                className={`font-semibold underline-offset-2 hover:underline ${
+                  featured ? 'text-paper/80' : 'text-ink/75'
+                }`}
+              >
+                {track.startsAt}
+              </button>
+            </p>
           )}
-        </button>
+        </div>
       </div>
 
       {!missing && (
