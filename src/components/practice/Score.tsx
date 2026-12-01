@@ -42,8 +42,14 @@ export function Score({ file, audio, featured }: { file: string; audio: string; 
     api.scoreLoaded.on((score) => {
       score.title = ''
       score.subTitle = ''
+      score.artist = ''
+      score.album = ''
       score.music = ''
       score.words = ''
+      score.tab = ''
+      score.instructions = ''
+      score.notices = ''
+      score.copyright = ''
       score.stylesheet.globalDisplayTuning = false
       score.stylesheet.singleTrackTrackNamePolicy = alphaTab.model.TrackNamePolicy.Hidden
       score.stylesheet.multiTrackTrackNamePolicy = alphaTab.model.TrackNamePolicy.Hidden
