@@ -13,6 +13,7 @@ export type Track = {
   sheet: string | null
   sheetAudio: string | null
   startsAt: string | null
+  tag: string | null
   notes: Notes
 }
 
@@ -37,6 +38,7 @@ export const project: Project = {
       sheet: null,
       sheetAudio: null,
       startsAt: null,
+      tag: null,
       title: 'Backing track',
       description: 'Two chords: Gm6/9 and Gm9.',
       src: '/audio/track-1/backing.mp3',
@@ -62,6 +64,7 @@ export const project: Project = {
       sheet: '/audio/track-1/riff-1-trimmed.mxl',
       sheetAudio: '/audio/track-1/riff-1-trimmed.mp3',
       startsAt: '0:08',
+      tag: 'pentatonic',
       title: 'Riff 1',
       description: 'The first riff.',
       src: '/audio/track-1/riff-1.mp3',
@@ -78,6 +81,7 @@ export const project: Project = {
       sheet: null,
       sheetAudio: null,
       startsAt: '0:10',
+      tag: 'arpeggio',
       title: 'Riff 2',
       description: 'The second riff.',
       src: '/audio/track-1/riff-2.mp3',

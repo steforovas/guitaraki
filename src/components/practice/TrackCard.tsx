@@ -1,0 +1,229 @@
+import { useEffect, useState } from 'react'
+import type { Track } from '../../data/project'
+import { emphasizeASharp, formatTime } from '../../lib/format'
+import { PauseIcon, PlayIcon } from '../icons'
+import { Score } from './Score'
+
+type TrackCardProps = {
+  track: Track
+  featured?: boolean
+  open: boolean
+  active: boolean
+  playing: boolean
+  repeat: boolean
+  missing: boolean
+  currentTime: number
+  duration: number
+  onSeek: (time: number) => void
+  onOpen: () => void
+  onPlay: () => void
+  onRepeat: () => void
+}
+
+export function TrackCard({
+  track,
+  featured,
+  open,
+  active,
+  playing,
+  repeat,
+  missing,
+  currentTime,
+  duration,
+  onSeek,
+  onOpen,
+  onPlay,
+  onRepeat,
+}: TrackCardProps) {
+  const [knownDuration, setKnownDuration] = useState(0)
+
+  useEffect(() => {
+    const audio = new Audio()
+    audio.preload = 'metadata'
+    audio.src = track.src
+    const onMeta = () => {
+      if (Number.isFinite(audio.duration)) setKnownDuration(audio.duration)
+    }
+    audio.addEventListener('loadedmetadata', onMeta)
+    return () => {
+      audio.removeEventListener('loadedmetadata', onMeta)
+      audio.src = ''
+    }
+  }, [track.src])
+
+  const shownTime = active ? currentTime : 0
+  const shownDuration = active && duration > 0 ? duration : knownDuration
+
+  return (
+    <article
+      className={
+        featured
+          ? 'cursor-default overflow-hidden rounded-md border border-transparent bg-ink text-paper transition-colors hover:border-line [&_a]:cursor-pointer [&_button]:cursor-pointer'
+          : 'cursor-default overflow-hidden rounded-md border border-line bg-paper transition-colors hover:border-ink/40 [&_a]:cursor-pointer [&_button]:cursor-pointer'
+      }
+    >
+      <div className="flex items-center gap-3 p-3 sm:p-4">
+        <PlayButton featured={featured} playing={playing} onPlay={onPlay} label={track.title} />
+        <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
+          <span className="font-display text-lg leading-tight">{track.title}</span>
+          <span className={`mt-0.5 block text-sm ${featured ? 'text-paper/65' : 'text-ink/60'}`}>
+            {track.description}
+          </span>
+          {track.tag && (
+            <span
+              className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] tracking-wide ${
+                track.tag === 'arpeggio' ? 'bg-sea/15 text-sea' : 'bg-clay/15 text-clay'
+              }`}
+            >
+              {track.tag}
+            </span>
+          )}
+          {track.startsAt && (
+            <span className={`mt-1 block text-xs ${featured ? 'text-paper/55' : 'text-ink/50'}`}>
+              Starts at {track.startsAt}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {!missing && (
+        <div className="px-4 pb-3">
+          <input
+            type="range"
+            min={0}
+            max={shownDuration || 0}
+            step={0.1}
+            value={Math.min(shownTime, shownDuration || 0)}
+            disabled={!active}
+            aria-label="Playback position"
+            onChange={(event) => {
+              if (!active) return
+              onSeek(Number(event.target.value))
+            }}
+            className={`block w-full ${featured ? 'accent-paper' : 'accent-ink'}`}
+          />
+          <p className={`mt-1.5 text-xs ${featured ? 'text-paper/55' : 'text-ink/50'}`}>
+            {formatTime(shownTime)} / {formatTime(shownDuration)}
+            {active && (playing ? ' · playing' : ' · paused')}
+            {active && repeat ? ' · on repeat' : ''}
+          </p>
+        </div>
+      )}
+
+      {open && (
+        <div className={`border-t px-4 pt-2 pb-4 ${featured ? 'border-white/10' : 'border-line'}`}>
+          <div className="mb-2 flex items-start justify-between gap-3">
+            {track.tuning ? (
+              <p className="min-w-0">
+                <span className={`block text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-amber' : 'text-clay'}`}>
+                  Tuning
+                </span>
+                {track.alternateTuning && (
+                  <span className={`mt-0.5 block text-xs ${featured ? 'text-paper/70' : 'text-ink/60'}`}>
+                    Alternated tuning
+                  </span>
+                )}
+                <span className={`mt-0.5 block font-mono text-sm tracking-wide ${featured ? 'text-paper' : 'text-ink'}`}>
+                  {emphasizeASharp(track.tuning)}
+                </span>
+              </p>
+            ) : (
+              <span />
+            )}
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={onRepeat}
+                aria-pressed={repeat}
+                className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
+                  repeat
+                    ? featured
+                      ? 'bg-paper text-ink hover:bg-paper/80'
+                      : 'bg-ink text-paper hover:bg-clay'
+                    : featured
+                      ? 'bg-white/10 text-paper/80 hover:bg-white/20'
+                      : 'bg-sand text-ink/70 hover:bg-line'
+                }`}
+              >
+                Repeat {repeat ? 'on' : 'off'}
+              </button>
+              <a
+                href={track.src}
+                download
+                className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
+                  featured ? 'bg-white/10 text-paper hover:bg-white/20' : 'bg-sand text-ink hover:bg-line'
+                }`}
+              >
+                Download
+              </a>
+            </div>
+          </div>
+          {track.sheet && track.sheetAudio && <Score file={track.sheet} audio={track.sheetAudio} featured={featured} />}
+          {track.notes.kind === 'tab' && track.notes.body && (
+            <>
+              <p className={`mb-1 text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>
+                Tab
+              </p>
+              <pre
+                className={`overflow-x-auto font-mono text-[13px] leading-relaxed ${
+                  featured ? 'text-paper/90' : 'text-ink'
+                }`}
+              >
+                {track.notes.body}
+              </pre>
+            </>
+          )}
+          {track.notes.kind === 'chords' && (
+            <>
+              <p className={`mb-1 text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>
+                Chords
+              </p>
+              <div className="flex gap-8 overflow-x-auto">
+                {track.notes.chords.map((chord) => (
+                  <div key={chord.name} className="shrink-0">
+                    <p className={`mb-2 font-mono text-[13px] ${featured ? 'text-paper' : 'text-ink'}`}>{chord.name}</p>
+                    <pre
+                      className={`font-mono text-[13px] leading-relaxed ${featured ? 'text-paper/90' : 'text-ink'}`}
+                    >
+                      {emphasizeASharp(chord.shape)}
+                    </pre>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          {missing && (
+            <p className={`mt-3 text-xs ${featured ? 'text-amber' : 'text-clay'}`}>
+              Audio file not found. Add {track.src.replace('/audio/', '')} to public/audio.
+            </p>
+          )}
+        </div>
+      )}
+    </article>
+  )
+}
+
+function PlayButton({
+  featured,
+  playing,
+  onPlay,
+  label,
+}: {
+  featured?: boolean
+  playing: boolean
+  onPlay: () => void
+  label: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onPlay}
+      aria-label={playing ? `Pause ${label}` : `Play ${label}`}
+      className={`grid size-11 shrink-0 place-items-center rounded-full transition-colors ${
+        featured ? 'bg-paper text-ink hover:bg-paper/80' : 'bg-ink text-paper hover:bg-clay'
+      }`}
+    >
+      {playing ? <PauseIcon /> : <PlayIcon />}
+    </button>
+  )
+}

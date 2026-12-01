@@ -1,0 +1,169 @@
+import { useEffect, useRef, useState } from 'react'
+import type { Project, Track } from '../../data/project'
+import { BackIcon } from '../icons'
+import { TrackCard } from './TrackCard'
+
+type SongDetailProps = {
+  project: Project
+  onBack: () => void
+}
+
+export function SongDetail({ project, onBack }: SongDetailProps) {
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [activeId, setActiveId] = useState<string | null>(null)
+  const [playing, setPlaying] = useState(false)
+  const [repeat, setRepeat] = useState(true)
+  const [missingId, setMissingId] = useState<string | null>(null)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+
+  const activeIdRef = useRef<string | null>(null)
+  const backing = project.tracks.find((track) => track.role === 'backing')
+  const riffs = project.tracks.filter((track) => track.role === 'riff')
+
+  useEffect(() => {
+    const audio = new Audio()
+    audio.loop = true
+    audioRef.current = audio
+
+    const onEnded = () => setPlaying(false)
+    const onError = () => {
+      setPlaying(false)
+      setMissingId(activeIdRef.current)
+    }
+    const onTime = () => setCurrentTime(audio.currentTime)
+    const onMeta = () => setDuration(Number.isFinite(audio.duration) ? audio.duration : 0)
+    audio.addEventListener('ended', onEnded)
+    audio.addEventListener('error', onError)
+    audio.addEventListener('timeupdate', onTime)
+    audio.addEventListener('loadedmetadata', onMeta)
+
+    return () => {
+      audio.pause()
+      audio.removeEventListener('ended', onEnded)
+      audio.removeEventListener('error', onError)
+      audio.removeEventListener('timeupdate', onTime)
+      audio.removeEventListener('loadedmetadata', onMeta)
+    }
+  }, [])
+
+  function togglePlay(track: Track) {
+    const audio = audioRef.current
+    if (!audio) return
+
+    setMissingId(null)
+
+    if (activeId === track.id) {
+      if (playing) {
+        audio.pause()
+        setPlaying(false)
+        return
+      }
+      audio.play().catch(() => setMissingId(track.id))
+      setPlaying(true)
+      return
+    }
+
+    audio.src = track.src
+    audio.loop = repeat
+    audio.currentTime = 0
+    setCurrentTime(0)
+    setDuration(0)
+    activeIdRef.current = track.id
+    setActiveId(track.id)
+    setOpenId(track.id)
+    audio.play().then(
+      () => {
+        if (audio.error) {
+          setPlaying(false)
+          setMissingId(track.id)
+          return
+        }
+        setPlaying(true)
+      },
+      () => {
+        setPlaying(false)
+        setMissingId(track.id)
+      },
+    )
+  }
+
+  function seek(time: number) {
+    const audio = audioRef.current
+    if (!audio) return
+    audio.currentTime = time
+    setCurrentTime(time)
+  }
+
+  function toggleRepeat() {
+    const next = !repeat
+    setRepeat(next)
+    if (audioRef.current) audioRef.current.loop = next
+  }
+
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={onBack}
+        className="mb-6 inline-flex items-center gap-1.5 text-sm text-ink/70 transition-colors hover:text-ink"
+      >
+        <BackIcon />
+        All songs
+      </button>
+
+      <header className="mb-8">
+        <p className="text-xs font-medium tracking-[0.18em] text-clay uppercase">Song</p>
+        <h1 className="font-display mt-2 text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl">
+          {project.title}
+        </h1>
+        <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ink/70">{project.description}</p>
+      </header>
+
+      {backing && (
+        <section className="mb-8">
+          <TrackCard
+            track={backing}
+            featured
+            open={openId === backing.id}
+            active={activeId === backing.id}
+            playing={playing && activeId === backing.id}
+            repeat={repeat}
+            missing={missingId === backing.id}
+            currentTime={currentTime}
+            duration={duration}
+            onSeek={seek}
+            onOpen={() => setOpenId(openId === backing.id ? null : backing.id)}
+            onPlay={() => togglePlay(backing)}
+            onRepeat={toggleRepeat}
+          />
+        </section>
+      )}
+
+      <section>
+        <h2 className="mb-3 text-xs font-medium tracking-[0.18em] text-clay uppercase">Riffs</h2>
+        <ul className="flex flex-col gap-2">
+          {riffs.map((track) => (
+            <li key={track.id}>
+              <TrackCard
+                track={track}
+                open={openId === track.id}
+                active={activeId === track.id}
+                playing={playing && activeId === track.id}
+                repeat={repeat}
+                missing={missingId === track.id}
+                currentTime={currentTime}
+                duration={duration}
+                onSeek={seek}
+                onOpen={() => setOpenId(openId === track.id ? null : track.id)}
+                onPlay={() => togglePlay(track)}
+                onRepeat={toggleRepeat}
+              />
+            </li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  )
+}
