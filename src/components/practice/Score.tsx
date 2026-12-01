@@ -1,8 +1,10 @@
 import * as alphaTab from '@coderline/alphatab'
 import { useEffect, useRef, useState } from 'react'
+import { useLocale } from '../../i18n/locale'
 import { PauseIcon, PlayIcon } from '../icons'
 
 export function Score({ file, audio, featured }: { file: string; audio: string; featured?: boolean }) {
+  const { t } = useLocale()
   const hostRef = useRef<HTMLDivElement>(null)
   const apiRef = useRef<alphaTab.AlphaTabApi | null>(null)
   const [scorePlaying, setScorePlaying] = useState(false)
@@ -103,7 +105,7 @@ export function Score({ file, audio, featured }: { file: string; audio: string; 
 
   return (
     <div>
-      <p className={`text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>Score</p>
+      <p className={`text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>{t.score}</p>
       <button
         type="button"
         onClick={toggleScore}
@@ -113,7 +115,7 @@ export function Score({ file, audio, featured }: { file: string; audio: string; 
         }`}
       >
         {scorePlaying ? <PauseIcon /> : <PlayIcon />}
-        {scorePlaying ? 'Pause' : 'Follow along'}
+        {scorePlaying ? t.pause : t.followAlong}
       </button>
       <div ref={hostRef} className="score overflow-x-auto bg-paper [&_svg]:mx-auto [&_svg]:block" />
     </div>

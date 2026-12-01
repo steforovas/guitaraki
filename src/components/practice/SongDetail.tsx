@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Project, Track } from '../../data/project'
+import { pick } from '../../i18n/messages'
+import { useLocale } from '../../i18n/locale'
 import { BackIcon } from '../icons'
 import { TrackCard } from './TrackCard'
 
@@ -9,6 +11,7 @@ type SongDetailProps = {
 }
 
 export function SongDetail({ project, onBack }: SongDetailProps) {
+  const { locale, t } = useLocale()
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const [openId, setOpenId] = useState<string | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -110,15 +113,15 @@ export function SongDetail({ project, onBack }: SongDetailProps) {
         className="mb-6 inline-flex items-center gap-1.5 text-sm text-ink/70 transition-colors hover:text-ink"
       >
         <BackIcon />
-        All songs
+        {t.allSongs}
       </button>
 
       <header className="mb-8">
-        <p className="text-xs font-medium tracking-[0.18em] text-clay uppercase">Song</p>
+        <p className="text-xs font-medium tracking-[0.18em] text-clay uppercase">{t.songEyebrow}</p>
         <h1 className="font-display mt-2 text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl">
-          {project.title}
+          {pick(locale, project.title)}
         </h1>
-        <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ink/70">{project.description}</p>
+        <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ink/70">{pick(locale, project.description)}</p>
       </header>
 
       {backing && (
@@ -142,7 +145,7 @@ export function SongDetail({ project, onBack }: SongDetailProps) {
       )}
 
       <section>
-        <h2 className="mb-3 text-xs font-medium tracking-[0.18em] text-clay uppercase">Riffs</h2>
+        <h2 className="mb-3 text-xs font-medium tracking-[0.18em] text-clay uppercase">{t.riffs}</h2>
         <ul className="flex flex-col gap-2">
           {riffs.map((track) => (
             <li key={track.id}>

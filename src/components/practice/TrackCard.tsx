@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { Track } from '../../data/project'
+import { pick } from '../../i18n/messages'
+import { tagLabel } from '../../i18n/labels'
+import { useLocale } from '../../i18n/locale'
 import { emphasizeASharp, formatTime } from '../../lib/format'
 import { PauseIcon, PlayIcon } from '../icons'
 import { Score } from './Score'
@@ -35,7 +38,9 @@ export function TrackCard({
   onPlay,
   onRepeat,
 }: TrackCardProps) {
+  const { locale, t } = useLocale()
   const [knownDuration, setKnownDuration] = useState(0)
+  const title = pick(locale, track.title)
 
   useEffect(() => {
     const audio = new Audio()
@@ -63,11 +68,11 @@ export function TrackCard({
       }
     >
       <div className="flex items-center gap-3 p-3 sm:p-4">
-        <PlayButton featured={featured} playing={playing} onPlay={onPlay} label={track.title} />
+        <PlayButton featured={featured} playing={playing} onPlay={onPlay} label={title} />
         <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
-          <span className="font-display text-lg leading-tight">{track.title}</span>
+          <span className="font-display text-lg leading-tight">{title}</span>
           <span className={`mt-0.5 block text-sm ${featured ? 'text-paper/65' : 'text-ink/60'}`}>
-            {track.description}
+            {pick(locale, track.description)}
           </span>
           {track.tag && (
             <span
@@ -75,12 +80,12 @@ export function TrackCard({
                 track.tag === 'arpeggio' ? 'bg-sea/15 text-sea' : 'bg-clay/15 text-clay'
               }`}
             >
-              {track.tag}
+              {tagLabel(t, track.tag)}
             </span>
           )}
           {track.startsAt && (
             <span className={`mt-1 block text-xs ${featured ? 'text-paper/55' : 'text-ink/50'}`}>
-              Starts at {track.startsAt}
+              {t.startsAt} {track.startsAt}
             </span>
           )}
         </button>
@@ -95,7 +100,7 @@ export function TrackCard({
             step={0.1}
             value={Math.min(shownTime, shownDuration || 0)}
             disabled={!active}
-            aria-label="Playback position"
+            aria-label={t.playbackPosition}
             onChange={(event) => {
               if (!active) return
               onSeek(Number(event.target.value))
@@ -104,8 +109,8 @@ export function TrackCard({
           />
           <p className={`mt-1.5 text-xs ${featured ? 'text-paper/55' : 'text-ink/50'}`}>
             {formatTime(shownTime)} / {formatTime(shownDuration)}
-            {active && (playing ? ' · playing' : ' · paused')}
-            {active && repeat ? ' · on repeat' : ''}
+            {active && (playing ? ` · ${t.playing}` : ` · ${t.paused}`)}
+            {active && repeat ? ` · ${t.onRepeat}` : ''}
           </p>
         </div>
       )}
@@ -116,11 +121,11 @@ export function TrackCard({
             {track.tuning ? (
               <p className="min-w-0">
                 <span className={`block text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-amber' : 'text-clay'}`}>
-                  Tuning
+                  {t.tuning}
                 </span>
                 {track.alternateTuning && (
                   <span className={`mt-0.5 block text-xs ${featured ? 'text-paper/70' : 'text-ink/60'}`}>
-                    Alternated tuning
+                    {t.alternateTuning}
                   </span>
                 )}
                 <span className={`mt-0.5 block font-mono text-sm tracking-wide ${featured ? 'text-paper' : 'text-ink'}`}>
@@ -145,7 +150,7 @@ export function TrackCard({
                       : 'bg-sand text-ink/70 hover:bg-line'
                 }`}
               >
-                Repeat {repeat ? 'on' : 'off'}
+                {repeat ? t.repeatOn : t.repeatOff}
               </button>
               <a
                 href={track.src}
@@ -154,7 +159,7 @@ export function TrackCard({
                   featured ? 'bg-white/10 text-paper hover:bg-white/20' : 'bg-sand text-ink hover:bg-line'
                 }`}
               >
-                Download
+                {t.download}
               </a>
             </div>
           </div>
@@ -162,7 +167,7 @@ export function TrackCard({
           {track.notes.kind === 'tab' && track.notes.body && (
             <>
               <p className={`mb-1 text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>
-                Tab
+                {t.tab}
               </p>
               <pre
                 className={`overflow-x-auto font-mono text-[13px] leading-relaxed ${
@@ -176,7 +181,7 @@ export function TrackCard({
           {track.notes.kind === 'chords' && (
             <>
               <p className={`mb-1 text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>
-                Chords
+                {t.chords}
               </p>
               <div className="flex gap-8 overflow-x-auto">
                 {track.notes.chords.map((chord) => (
@@ -194,7 +199,7 @@ export function TrackCard({
           )}
           {missing && (
             <p className={`mt-3 text-xs ${featured ? 'text-amber' : 'text-clay'}`}>
-              Audio file not found. Add {track.src.replace('/audio/', '')} to public/audio.
+              {t.audioMissing.replace('{file}', track.src.replace('/audio/', ''))}
             </p>
           )}
         </div>
@@ -214,11 +219,13 @@ function PlayButton({
   onPlay: () => void
   label: string
 }) {
+  const { t } = useLocale()
+
   return (
     <button
       type="button"
       onClick={onPlay}
-      aria-label={playing ? `Pause ${label}` : `Play ${label}`}
+      aria-label={playing ? `${t.pauseTrack} ${label}` : `${t.playTrack} ${label}`}
       className={`grid size-11 shrink-0 place-items-center rounded-full transition-colors ${
         featured ? 'bg-paper text-ink hover:bg-paper/80' : 'bg-ink text-paper hover:bg-clay'
       }`}

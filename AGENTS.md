@@ -1,0 +1,28 @@
+# guitaraki
+
+A simple way to learn music. React + Vite + TypeScript. Bilingual English / Greek.
+
+## Conventions
+
+- Prefer early returns with negative `if` checks.
+- Comments start lowercase.
+- Keep UI clean; preserve the warm paper palette (`ink`, `paper`, `sand`, `clay`, `amber`, `sea`).
+- Brand name `guitaraki` stays untranslated.
+- UI chrome and content are bilingual via `src/i18n`. Tags and enums stay English ids; labels are localized.
+- Do not invent new top-level navigation without updating this glossary.
+
+## Glossary
+
+| Term | Meaning |
+| --- | --- |
+| **Main switch** | The Theory / Practice control. Desktop: header. Mobile: bottom bar. Code: `MainSwitch`. |
+| **Language switch** | The EN / ΕΛ control, absolutely positioned on the far right of the header. Code: `LanguageSwitch`. |
+| **Theory** | Lessons / subjects (left list + right article on desktop). Greek: Θεωρία. |
+| **Practice** | Song grid with filters, then song detail / player. Greek: Εξάσκηση. |
+| **Subject** | A Theory lesson (`src/data/subjects.ts`), e.g. Tuning / Κούρδισμα. |
+| **Song** | A Practice catalog entry (`src/data/songs.ts`) with cover, tags, difficulty, hand. |
+| **Track** | An audio piece inside a song project (`src/data/project.ts`): backing or riff. |
+| **Tag** | Free-text topic id on songs/riffs (`pentatonic`, `arpeggio`). Localized for display only. |
+| **Difficulty** | Enum: `beginner` \| `intermediate` \| `advanced`. |
+| **Hand** | Enum: `left` \| `right` \| `both`. |
+| **Locale** | `en` \| `el`, persisted as `guitaraki-locale`. |

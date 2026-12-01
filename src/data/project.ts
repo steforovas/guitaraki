@@ -1,11 +1,13 @@
+import type { LocalizedString } from '../i18n/messages'
+
 export type Notes =
   | { kind: 'tab'; body: string }
   | { kind: 'chords'; chords: { name: string; shape: string }[] }
 
 export type Track = {
   id: string
-  title: string
-  description: string
+  title: LocalizedString
+  description: LocalizedString
   src: string
   role: 'backing' | 'riff'
   alternateTuning: boolean
@@ -19,16 +21,19 @@ export type Track = {
 
 export type Project = {
   id: string
-  title: string
-  description: string
+  title: LocalizedString
+  description: LocalizedString
   tracks: Track[]
 }
 
 // audio files live in public/audio. paths stay relative to the site root.
 export const project: Project = {
   id: 'track-1',
-  title: 'Track 1',
-  description: 'Learn each riff on its own, then play it over the backing track.',
+  title: { en: 'Track 1', el: 'Κομμάτι 1' },
+  description: {
+    en: 'Learn each riff on its own, then play it over the backing track.',
+    el: 'Μάθε κάθε riff χωριστά και μετά παίξ’ το πάνω στο backing track.',
+  },
   tracks: [
     {
       id: 'backing',
@@ -39,8 +44,11 @@ export const project: Project = {
       sheetAudio: null,
       startsAt: null,
       tag: null,
-      title: 'Backing track',
-      description: 'Two chords: Gm6/9 and Gm9.',
+      title: { en: 'Backing track', el: 'Backing track' },
+      description: {
+        en: 'Two chords: Gm6/9 and Gm9.',
+        el: 'Δύο συγχορδίες: Gm6/9 και Gm9.',
+      },
       src: '/audio/track-1/backing.mp3',
       notes: {
         kind: 'chords',
@@ -65,8 +73,8 @@ export const project: Project = {
       sheetAudio: '/audio/track-1/riff-1-trimmed.mp3',
       startsAt: '0:08',
       tag: 'pentatonic',
-      title: 'Riff 1',
-      description: 'The first riff.',
+      title: { en: 'Riff 1', el: 'Riff 1' },
+      description: { en: 'The first riff.', el: 'Το πρώτο riff.' },
       src: '/audio/track-1/riff-1.mp3',
       notes: {
         kind: 'tab',
@@ -82,8 +90,8 @@ export const project: Project = {
       sheetAudio: null,
       startsAt: '0:10',
       tag: 'arpeggio',
-      title: 'Riff 2',
-      description: 'The second riff.',
+      title: { en: 'Riff 2', el: 'Riff 2' },
+      description: { en: 'The second riff.', el: 'Το δεύτερο riff.' },
       src: '/audio/track-1/riff-2.mp3',
       notes: {
         kind: 'tab',

@@ -1,13 +1,14 @@
 import { project } from './project'
 import type { Project } from './project'
+import type { LocalizedString } from '../i18n/messages'
 
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced'
 export type Hand = 'left' | 'right' | 'both'
 
 export type Song = {
   id: string
-  title: string
-  description: string
+  title: LocalizedString
+  description: LocalizedString
   available: boolean
   tags: string[]
   difficulty: Difficulty
@@ -19,8 +20,11 @@ export type Song = {
 export const songs: Song[] = [
   {
     id: 'track-1',
-    title: 'Track 1',
-    description: 'Learn each riff on its own, then play it over the backing track.',
+    title: { en: 'Track 1', el: 'Κομμάτι 1' },
+    description: {
+      en: 'Learn each riff on its own, then play it over the backing track.',
+      el: 'Μάθε κάθε riff χωριστά και μετά παίξ’ το πάνω στο backing track.',
+    },
     available: true,
     tags: ['pentatonic', 'arpeggio'],
     difficulty: 'intermediate',
@@ -30,8 +34,8 @@ export const songs: Song[] = [
   },
   {
     id: 'track-2',
-    title: 'Track 2',
-    description: 'Coming soon.',
+    title: { en: 'Track 2', el: 'Κομμάτι 2' },
+    description: { en: 'Coming soon.', el: 'Έρχεται σύντομα.' },
     available: false,
     tags: ['pentatonic'],
     difficulty: 'beginner',
