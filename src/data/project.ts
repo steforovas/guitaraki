@@ -92,7 +92,7 @@ export const project: Project = {
       alternateTuning: false,
       tuning: 'E A D G B E',
       sheet: `${trackRoot}/score/riff-2.mxl`,
-      sheetAudio: `${trackRoot}/audio/riff-2.mp3`,
+      sheetAudio: `${trackRoot}/audio/riff-2-trimmed.mp3`,
       pdf: `${trackRoot}/score/riff-2.pdf`,
       startsAt: '0:10',
       tag: 'arpeggio',
