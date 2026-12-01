@@ -20,7 +20,7 @@ A simple way to learn music. React + Vite + TypeScript. Bilingual English / Gree
 | **Theory** | Lessons / subjects (left list + right article on desktop). Greek: Θεωρία. |
 | **Practice** | Song grid with filters, then song detail / player. Greek: Εξάσκηση. |
 | **Subject** | A Theory lesson (`src/data/subjects.ts`), e.g. Tuning / Κούρδισμα. |
-| **Song** | A Practice catalog entry (`src/data/songs.ts`) with cover, tags, difficulty, hand. |
+| **Song** | A Practice catalog card (`src/data/songs.ts`) with title, description, tags, difficulty, hand. |
 | **Track** | An audio piece inside a song project (`src/data/project.ts`): backing or riff. |
 | **Tag** | Free-text topic id on songs/riffs (`pentatonic`, `arpeggio`). Localized for display only. |
 | **Difficulty** | Enum: `beginner` \| `intermediate` \| `advanced`. |

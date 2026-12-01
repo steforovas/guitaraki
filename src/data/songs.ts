@@ -14,7 +14,6 @@ export type Song = {
   difficulty: Difficulty
   hand: Hand
   project: Project | null
-  cover: 'track-1' | 'track-2'
 }
 
 export const songs: Song[] = [
@@ -30,7 +29,6 @@ export const songs: Song[] = [
     difficulty: 'intermediate',
     hand: 'both',
     project,
-    cover: 'track-1',
   },
   {
     id: 'track-2',
@@ -41,7 +39,6 @@ export const songs: Song[] = [
     difficulty: 'beginner',
     hand: 'right',
     project: null,
-    cover: 'track-2',
   },
 ]
 

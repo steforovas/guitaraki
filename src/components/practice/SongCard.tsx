@@ -2,7 +2,6 @@ import type { Song } from '../../data/songs'
 import { pick } from '../../i18n/messages'
 import { difficultyLabel, handLabel, tagLabel } from '../../i18n/labels'
 import { useLocale } from '../../i18n/locale'
-import { Track1Cover, Track2Cover } from './covers'
 
 type SongCardProps = {
   song: Song
@@ -21,35 +20,35 @@ export function SongCard({ song, onSelect }: SongCardProps) {
         if (!available) return
         onSelect(song)
       }}
-      className={`group text-left transition-transform duration-200 ease-out ${
-        available ? 'cursor-pointer hover:-translate-y-0.5' : 'cursor-default opacity-55'
+      className={`group flex h-full flex-col rounded-lg border border-line/70 bg-paper p-4 text-left transition-colors duration-200 sm:p-5 ${
+        available
+          ? 'hover:border-ink/20 hover:bg-paper'
+          : 'cursor-default opacity-55'
       }`}
     >
-      <div className="relative overflow-hidden rounded-lg transition-transform duration-200">
-        <div className="aspect-square">
-          {song.cover === 'track-1' ? <Track1Cover /> : <Track2Cover />}
-        </div>
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="font-display text-lg leading-tight font-semibold text-ink">{pick(locale, song.title)}</h3>
         {!available && (
-          <span className="absolute top-2 right-2 rounded-full bg-ink/55 px-2 py-0.5 text-[11px] tracking-wide text-paper">
+          <span className="shrink-0 rounded-full bg-ink/8 px-2 py-0.5 text-[11px] tracking-wide text-ink/55">
             {t.soon}
           </span>
         )}
       </div>
-      <div className="mt-3 px-0.5">
-        <h3 className="font-display text-lg leading-tight font-semibold text-ink">{pick(locale, song.title)}</h3>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {song.tags.map((tag) => (
-            <span key={tag} className="rounded-full bg-clay/8 px-2 py-0.5 text-[11px] tracking-wide text-clay/90">
-              {tagLabel(t, tag)}
-            </span>
-          ))}
-          <span className="rounded-full bg-sea/8 px-2 py-0.5 text-[11px] tracking-wide text-sea/90">
-            {difficultyLabel(t, song.difficulty)}
+
+      <p className="mt-2 flex-1 text-sm leading-relaxed text-ink/55">{pick(locale, song.description)}</p>
+
+      <div className="mt-4 flex flex-wrap gap-1.5">
+        {song.tags.map((tag) => (
+          <span key={tag} className="rounded-full bg-clay/8 px-2 py-0.5 text-[11px] tracking-wide text-clay/90">
+            {tagLabel(t, tag)}
           </span>
-          <span className="rounded-full bg-ink/4 px-2 py-0.5 text-[11px] tracking-wide text-ink/55">
-            {handLabel(t, song.hand)}
-          </span>
-        </div>
+        ))}
+        <span className="rounded-full bg-sea/8 px-2 py-0.5 text-[11px] tracking-wide text-sea/90">
+          {difficultyLabel(t, song.difficulty)}
+        </span>
+        <span className="rounded-full bg-ink/4 px-2 py-0.5 text-[11px] tracking-wide text-ink/55">
+          {handLabel(t, song.hand)}
+        </span>
       </div>
     </button>
   )

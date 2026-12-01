@@ -134,7 +134,7 @@ export function PracticeView() {
       {filtered.length === 0 ? (
         <p className="py-16 text-center text-sm text-ink/50">{t.noSongs}</p>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:gap-5 md:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
           {filtered.map((song) => (
             <SongCard key={`${song.id}-${locale}`} song={song} onSelect={(next: Song) => setSelectedId(next.id)} />
           ))}
