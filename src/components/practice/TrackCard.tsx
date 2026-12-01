@@ -71,15 +71,6 @@ export function TrackCard({
         <PlayButton featured={featured} playing={playing} onPlay={onPlay} label={title} />
         <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
           <span className="font-display text-lg leading-tight">{title}</span>
-          {track.tag && (
-            <span
-              className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] tracking-wide ${
-                track.tag === 'arpeggio' ? 'bg-sea/15 text-sea' : 'bg-clay/15 text-clay'
-              }`}
-            >
-              {tagLabel(t, track.tag)}
-            </span>
-          )}
           {track.startsAt && (
             <span className={`mt-1 block text-xs ${featured ? 'text-paper/55' : 'text-ink/50'}`}>
               {t.startsAt} {track.startsAt}
@@ -109,6 +100,15 @@ export function TrackCard({
             {active && (playing ? ` · ${t.playing}` : ` · ${t.paused}`)}
             {active && repeat ? ` · ${t.onRepeat}` : ''}
           </p>
+          {track.tag && (
+            <p className={`mt-1.5 text-xs ${featured ? 'text-paper/45' : 'text-ink/45'}`}>#{tagLabel(t, track.tag)}</p>
+          )}
+        </div>
+      )}
+
+      {missing && track.tag && (
+        <div className="px-4 pb-3">
+          <p className={`text-xs ${featured ? 'text-paper/45' : 'text-ink/45'}`}>#{tagLabel(t, track.tag)}</p>
         </div>
       )}
 
