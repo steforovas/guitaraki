@@ -7,5 +7,6 @@ export function tagLabel(t: Messages, tag: string) {
   if (tag === 'minor') return t.tagMinor
   if (tag === 'standard') return t.tagStandard
   if (tag === 'alternate') return t.tagAlternate
+  if (tag === 'mini-barre') return t.tagMiniBarre
   return tag
 }

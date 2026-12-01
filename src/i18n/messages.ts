@@ -51,6 +51,7 @@ export const messages = {
     tagMinor: 'minor',
     tagStandard: 'standard',
     tagAlternate: 'alternate',
+    tagMiniBarre: 'mini-barre',
   },
   el: {
     tagline: 'ένας απλός τρόπος να μάθεις μουσική',
@@ -100,6 +101,7 @@ export const messages = {
     tagMinor: 'μινόρε',
     tagStandard: 'standard',
     tagAlternate: 'εναλλακτικό',
+    tagMiniBarre: 'μικρο-μπαρέ',
   },
 } as const
 

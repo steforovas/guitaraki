@@ -115,15 +115,23 @@ export function TrackCard({
             {active && (playing ? ` · ${t.playing}` : ` · ${t.paused}`)}
             {active && repeat ? ` · ${t.onRepeat}` : ''}
           </p>
-          {track.tag && (
-            <p className={`mt-1.5 text-xs ${featured ? 'text-paper/45' : 'text-ink/45'}`}>#{tagLabel(t, track.tag)}</p>
+          {track.tags.length > 0 && (
+            <p className={`mt-1.5 flex flex-wrap gap-x-2 gap-y-1 text-xs ${featured ? 'text-paper/45' : 'text-ink/45'}`}>
+              {track.tags.map((tag) => (
+                <span key={tag}>#{tagLabel(t, tag)}</span>
+              ))}
+            </p>
           )}
         </div>
       )}
 
-      {missing && track.tag && (
+      {missing && track.tags.length > 0 && (
         <div className="px-4 pb-3">
-          <p className={`text-xs ${featured ? 'text-paper/45' : 'text-ink/45'}`}>#{tagLabel(t, track.tag)}</p>
+          <p className={`flex flex-wrap gap-x-2 gap-y-1 text-xs ${featured ? 'text-paper/45' : 'text-ink/45'}`}>
+            {track.tags.map((tag) => (
+              <span key={tag}>#{tagLabel(t, tag)}</span>
+            ))}
+          </p>
         </div>
       )}
 

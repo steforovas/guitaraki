@@ -16,7 +16,7 @@ export type Track = {
   sheetAudio: string | null
   pdf: string | null
   startsAt: string | null
-  tag: string | null
+  tags: string[]
   notes: Notes
 }
 
@@ -47,7 +47,7 @@ export const project: Project = {
       sheetAudio: null,
       pdf: null,
       startsAt: null,
-      tag: null,
+      tags: [],
       title: { en: 'Backing track in Gm', el: 'Backing track σε Gm' },
       description: {
         en: 'Two chords: Gm6/9 and Gm9.',
@@ -77,7 +77,7 @@ export const project: Project = {
       sheetAudio: `${trackRoot}/audio/riff-1-trimmed.mp3`,
       pdf: `${trackRoot}/score/riff-1.pdf`,
       startsAt: '0:08',
-      tag: 'pentatonic',
+      tags: ['pentatonic'],
       title: { en: 'Riff 1', el: 'Riff 1' },
       description: { en: '', el: '' },
       src: `${trackRoot}/audio/riff-1.mp3`,
@@ -95,7 +95,7 @@ export const project: Project = {
       sheetAudio: `${trackRoot}/audio/riff-2-trimmed.mp3`,
       pdf: `${trackRoot}/score/riff-2.pdf`,
       startsAt: '0:10',
-      tag: 'arpeggio',
+      tags: ['arpeggio'],
       title: { en: 'Riff 2', el: 'Riff 2' },
       description: { en: '', el: '' },
       src: `${trackRoot}/audio/riff-2.mp3`,
@@ -113,9 +113,12 @@ export const project: Project = {
       sheetAudio: null,
       pdf: null,
       startsAt: '0:10',
-      tag: 'arpeggio',
+      tags: ['arpeggio', 'mini-barre'],
       title: { en: 'Riff 3', el: 'Riff 3' },
-      description: { en: '', el: '' },
+      description: {
+        en: 'Arpeggio on the lower strings, with a mini barre at the 3rd position.',
+        el: 'Άρπισμα στις κάτω χορδές, με μικρό μπαρέ στην 3η θέση.',
+      },
       src: `${trackRoot}/audio/riff-3.mp3`,
       notes: {
         kind: 'tab',
@@ -131,7 +134,7 @@ export const project: Project = {
       sheetAudio: null,
       pdf: null,
       startsAt: '0:10',
-      tag: 'pentatonic',
+      tags: ['pentatonic'],
       title: { en: 'Riff 4', el: 'Riff 4' },
       description: { en: '', el: '' },
       src: `${trackRoot}/audio/riff-4.mp3`,
@@ -149,7 +152,7 @@ export const project: Project = {
       sheetAudio: null,
       pdf: null,
       startsAt: '0:10',
-      tag: 'pentatonic',
+      tags: ['pentatonic'],
       title: { en: 'Riff 5', el: 'Riff 5' },
       description: {
         en: 'A variation of riff 4, but one octave higher.',
