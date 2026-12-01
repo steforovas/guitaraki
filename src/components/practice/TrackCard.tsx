@@ -128,6 +128,11 @@ export function TrackCard({
                 <span className={`mt-0.5 block font-mono text-sm tracking-wide ${featured ? 'text-paper' : 'text-ink'}`}>
                   {emphasizeASharp(track.tuning)}
                 </span>
+                {!track.alternateTuning && (
+                  <span className={`mt-1 block text-xs ${featured ? 'text-paper/45' : 'text-ink/45'}`}>
+                    #{tagLabel(t, 'standard')}
+                  </span>
+                )}
               </p>
             ) : (
               <span />

@@ -49,6 +49,7 @@ export const messages = {
     tagArpeggio: 'arpeggio',
     tagChromatic: 'chromatic',
     tagMinor: 'minor',
+    tagStandard: 'standard',
   },
   el: {
     tagline: 'ένας απλός τρόπος να μάθεις μουσική',
@@ -96,6 +97,7 @@ export const messages = {
     tagArpeggio: 'άρπισμα',
     tagChromatic: 'χρωματική',
     tagMinor: 'μινόρε',
+    tagStandard: 'standard',
   },
 } as const
 
