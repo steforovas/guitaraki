@@ -80,7 +80,6 @@ export function PracticeView() {
         <h1 className="font-display mt-2 text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl">
           {t.songs}
         </h1>
-        <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ink/70">{t.practiceIntro}</p>
       </header>
 
       <div className="mb-6 space-y-3">

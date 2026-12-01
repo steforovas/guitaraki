@@ -22,7 +22,6 @@ export function TheoryView() {
         <h1 className="font-display mt-2 text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl">
           {t.subjects}
         </h1>
-        <p className="mt-3 max-w-md text-[15px] leading-relaxed text-ink/70">{t.theoryIntro}</p>
       </header>
 
       <div className="relative md:grid md:grid-cols-[240px_minmax(0,1fr)] md:gap-8 lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -73,9 +72,7 @@ export function TheoryView() {
               <h2 className="font-display text-2xl font-semibold tracking-tight text-ink">
                 {pick(locale, selected.title)}
               </h2>
-              <p className="mt-4 text-[15px] leading-relaxed text-ink/75 whitespace-pre-line">
-                {pick(locale, selected.body)}
-              </p>
+              <p className="mt-4 text-[15px] text-ink/45">{t.soon}</p>
             </div>
           )}
         </article>

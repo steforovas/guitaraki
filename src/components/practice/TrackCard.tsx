@@ -71,9 +71,6 @@ export function TrackCard({
         <PlayButton featured={featured} playing={playing} onPlay={onPlay} label={title} />
         <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
           <span className="font-display text-lg leading-tight">{title}</span>
-          <span className={`mt-0.5 block text-sm ${featured ? 'text-paper/65' : 'text-ink/60'}`}>
-            {pick(locale, track.description)}
-          </span>
           {track.tag && (
             <span
               className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] tracking-wide ${

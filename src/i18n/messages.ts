@@ -12,12 +12,10 @@ export const messages = {
 
     theoryEyebrow: 'Theory',
     subjects: 'Subjects',
-    theoryIntro: 'Short lessons that later unlock related songs in Practice.',
     subjectsNav: 'Subjects',
 
     practiceEyebrow: 'Practice',
     songs: 'Songs',
-    practiceIntro: 'Pick a song, learn the pieces, then play along.',
     searchLabel: 'Search songs and tags',
     searchPlaceholder: 'Search songs or tags',
     clear: 'Clear',
@@ -65,12 +63,10 @@ export const messages = {
 
     theoryEyebrow: 'Θεωρία',
     subjects: 'Θέματα',
-    theoryIntro: 'Σύντομα μαθήματα που αργότερα ξεκλειδώνουν σχετικά κομμάτια στην Εξάσκηση.',
     subjectsNav: 'Θέματα',
 
     practiceEyebrow: 'Εξάσκηση',
     songs: 'Κομμάτια',
-    practiceIntro: 'Διάλεξε ένα κομμάτι, μάθε τα μέρη και παίξε μαζί.',
     searchLabel: 'Αναζήτηση κομματιών και ετικετών',
     searchPlaceholder: 'Αναζήτηση κομματιών ή ετικετών',
     clear: 'Καθαρισμός',

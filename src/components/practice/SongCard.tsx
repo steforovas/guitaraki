@@ -37,7 +37,6 @@ export function SongCard({ song, onSelect }: SongCardProps) {
       </div>
       <div className="mt-3 px-0.5">
         <h3 className="font-display text-lg leading-tight font-semibold text-ink">{pick(locale, song.title)}</h3>
-        <p className="mt-1 line-clamp-2 text-sm text-ink/50">{pick(locale, song.description)}</p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {song.tags.map((tag) => (
             <span key={tag} className="rounded-full bg-clay/8 px-2 py-0.5 text-[11px] tracking-wide text-clay/90">
