@@ -59,7 +59,7 @@ export const project: Project = {
       role: 'riff',
       alternateTuning: false,
       tuning: 'E A D G B E',
-      sheet: '/audio/track-1/riff-1.mxl',
+      sheet: '/audio/track-1/riff-1-trimmed.mxl',
       sheetAudio: '/audio/track-1/riff-1-trimmed.mp3',
       startsAt: '0:08',
       title: 'Riff 1',
