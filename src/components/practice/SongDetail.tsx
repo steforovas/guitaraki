@@ -121,6 +121,7 @@ export function SongDetail({ project, onBack }: SongDetailProps) {
         <h1 className="font-display mt-2 text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl">
           {pick(locale, project.title)}
         </h1>
+        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink/65">{pick(locale, project.description)}</p>
       </header>
 
       {backing && (
