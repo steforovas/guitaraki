@@ -70,5 +70,21 @@ export const project: Project = {
         body: '',
       },
     },
+    {
+      id: 'riff-2',
+      role: 'riff',
+      alternateTuning: false,
+      tuning: 'E A D G B E',
+      sheet: null,
+      sheetAudio: null,
+      startsAt: '0:10',
+      title: 'Riff 2',
+      description: 'The second riff.',
+      src: '/audio/track-1/riff-2.mp3',
+      notes: {
+        kind: 'tab',
+        body: '',
+      },
+    },
   ],
 }
