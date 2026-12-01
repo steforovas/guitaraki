@@ -73,7 +73,7 @@ export function TrackCard({
           <span className="font-display text-lg leading-tight">{title}</span>
           {track.startsAt && (
             <span className={`mt-1 block text-xs ${featured ? 'text-paper/55' : 'text-ink/50'}`}>
-              {t.startsAt} {track.startsAt}
+              {t.startsAt} <strong className={featured ? 'text-paper/80' : 'text-ink/75'}>{track.startsAt}</strong>
             </span>
           )}
         </button>
