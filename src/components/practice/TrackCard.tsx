@@ -201,7 +201,7 @@ export function TrackCard({
           )}
           {track.notes.kind === 'chords' && (
             <>
-              <p className={`mb-1 text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>
+              <p className={`mb-1 text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-amber' : 'text-clay'}`}>
                 {t.chords}
               </p>
               <div className="flex gap-8 overflow-x-auto">
