@@ -14,6 +14,7 @@ export type Track = {
   tuning: string | null
   sheet: string | null
   sheetAudio: string | null
+  pdf: string | null
   startsAt: string | null
   tag: string | null
   notes: Notes
@@ -26,9 +27,11 @@ export type Project = {
   tracks: Track[]
 }
 
-// audio files live in public/audio. paths stay relative to the site root.
+const trackRoot = '/tracks/shine-on-you-crazy-rock'
+
+// media files live in public/tracks. paths stay relative to the site root.
 export const project: Project = {
-  id: 'track-1',
+  id: 'shine-on-you-crazy-rock',
   title: { en: 'Shine on you crazy rock', el: 'Shine on you crazy rock' },
   description: {
     en: 'A piece in Gm (G minor) for learning the pentatonic. It has a rhythmic backing track and riffs on the pentatonic scale.',
@@ -42,6 +45,7 @@ export const project: Project = {
       tuning: 'E A D G A# E',
       sheet: null,
       sheetAudio: null,
+      pdf: null,
       startsAt: null,
       tag: null,
       title: { en: 'Backing track', el: 'Backing track' },
@@ -49,7 +53,7 @@ export const project: Project = {
         en: 'Two chords: Gm6/9 and Gm9.',
         el: 'Δύο συγχορδίες: Gm6/9 και Gm9.',
       },
-      src: '/audio/track-1/backing.mp3',
+      src: `${trackRoot}/audio/backing.mp3`,
       notes: {
         kind: 'chords',
         chords: [
@@ -69,13 +73,14 @@ export const project: Project = {
       role: 'riff',
       alternateTuning: false,
       tuning: 'E A D G B E',
-      sheet: '/audio/track-1/riff-1-trimmed.mxl',
-      sheetAudio: '/audio/track-1/riff-1-trimmed.mp3',
+      sheet: `${trackRoot}/score/riff-1.mxl`,
+      sheetAudio: `${trackRoot}/audio/riff-1-trimmed.mp3`,
+      pdf: `${trackRoot}/score/riff-1.pdf`,
       startsAt: '0:08',
       tag: 'pentatonic',
       title: { en: 'Riff 1', el: 'Riff 1' },
       description: { en: 'The first riff.', el: 'Το πρώτο riff.' },
-      src: '/audio/track-1/riff-1.mp3',
+      src: `${trackRoot}/audio/riff-1.mp3`,
       notes: {
         kind: 'tab',
         body: '',
@@ -86,13 +91,14 @@ export const project: Project = {
       role: 'riff',
       alternateTuning: false,
       tuning: 'E A D G B E',
-      sheet: null,
-      sheetAudio: null,
+      sheet: `${trackRoot}/score/riff-2.mxl`,
+      sheetAudio: `${trackRoot}/audio/riff-2.mp3`,
+      pdf: `${trackRoot}/score/riff-2.pdf`,
       startsAt: '0:10',
       tag: 'arpeggio',
       title: { en: 'Riff 2', el: 'Riff 2' },
       description: { en: 'The second riff.', el: 'Το δεύτερο riff.' },
-      src: '/audio/track-1/riff-2.mp3',
+      src: `${trackRoot}/audio/riff-2.mp3`,
       notes: {
         kind: 'tab',
         body: '',
@@ -105,11 +111,12 @@ export const project: Project = {
       tuning: 'E A D G B E',
       sheet: null,
       sheetAudio: null,
+      pdf: null,
       startsAt: '0:10',
       tag: 'arpeggio',
       title: { en: 'Riff 3', el: 'Riff 3' },
       description: { en: 'The third riff.', el: 'Το τρίτο riff.' },
-      src: '/audio/track-1/riff-3.mp3',
+      src: `${trackRoot}/audio/riff-3.mp3`,
       notes: {
         kind: 'tab',
         body: '',
@@ -122,11 +129,12 @@ export const project: Project = {
       tuning: 'E A D G B E',
       sheet: null,
       sheetAudio: null,
+      pdf: null,
       startsAt: '0:10',
       tag: 'pentatonic',
       title: { en: 'Riff 4', el: 'Riff 4' },
       description: { en: 'The fourth riff.', el: 'Το τέταρτο riff.' },
-      src: '/audio/track-1/riff-4.mp3',
+      src: `${trackRoot}/audio/riff-4.mp3`,
       notes: {
         kind: 'tab',
         body: '',
@@ -139,11 +147,12 @@ export const project: Project = {
       tuning: 'E A D G B E',
       sheet: null,
       sheetAudio: null,
+      pdf: null,
       startsAt: '0:10',
       tag: 'pentatonic',
       title: { en: 'Riff 5', el: 'Riff 5' },
       description: { en: 'The fifth riff.', el: 'Το πέμπτο riff.' },
-      src: '/audio/track-1/riff-5.mp3',
+      src: `${trackRoot}/audio/riff-5.mp3`,
       notes: {
         kind: 'tab',
         body: '',

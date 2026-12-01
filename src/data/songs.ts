@@ -13,7 +13,7 @@ export type Song = {
 
 export const songs: Song[] = [
   {
-    id: 'track-1',
+    id: 'shine-on-you-crazy-rock',
     title: { en: 'Shine on you crazy rock', el: 'Shine on you crazy rock' },
     description: {
       en: 'A piece in Gm (G minor) for learning the pentatonic. It has a rhythmic backing track and riffs on the pentatonic scale.',

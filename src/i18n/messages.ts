@@ -31,6 +31,7 @@ export const messages = {
     repeatOn: 'Repeat on',
     repeatOff: 'Repeat off',
     download: 'Download',
+    downloadPdf: 'Download PDF',
     tab: 'Tab',
     chords: 'Chords',
     score: 'Score',
@@ -43,7 +44,7 @@ export const messages = {
     playbackPosition: 'Playback position',
     playTrack: 'Play',
     pauseTrack: 'Pause',
-    audioMissing: 'Audio file not found. Add {file} to public/audio.',
+    audioMissing: 'Audio file not found. Add {file} to public/tracks.',
 
     tagPentatonic: 'pentatonic',
     tagArpeggio: 'arpeggio',
@@ -79,6 +80,7 @@ export const messages = {
     repeatOn: 'Επανάληψη ενεργή',
     repeatOff: 'Επανάληψη ανενεργή',
     download: 'Λήψη',
+    downloadPdf: 'Λήψη PDF',
     tab: 'Ταμπλατούρα',
     chords: 'Συγχορδίες',
     score: 'Παρτιτούρα',
@@ -91,7 +93,7 @@ export const messages = {
     playbackPosition: 'Θέση αναπαραγωγής',
     playTrack: 'Αναπαραγωγή',
     pauseTrack: 'Παύση',
-    audioMissing: 'Το αρχείο ήχου δεν βρέθηκε. Πρόσθεσε το {file} στο public/audio.',
+    audioMissing: 'Το αρχείο ήχου δεν βρέθηκε. Πρόσθεσε το {file} στο public/tracks.',
 
     tagPentatonic: 'πεντατονική',
     tagArpeggio: 'άρπισμα',

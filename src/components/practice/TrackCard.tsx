@@ -163,6 +163,17 @@ export function TrackCard({
               >
                 {t.download}
               </a>
+              {track.pdf && (
+                <a
+                  href={track.pdf}
+                  download
+                  className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
+                    featured ? 'bg-white/10 text-paper hover:bg-white/20' : 'bg-sand text-ink hover:bg-line'
+                  }`}
+                >
+                  {t.downloadPdf}
+                </a>
+              )}
             </div>
           </div>
           {track.sheet && track.sheetAudio && <Score file={track.sheet} audio={track.sheetAudio} featured={featured} />}
@@ -201,7 +212,7 @@ export function TrackCard({
           )}
           {missing && (
             <p className={`mt-3 text-xs ${featured ? 'text-amber' : 'text-clay'}`}>
-              {t.audioMissing.replace('{file}', track.src.replace('/audio/', ''))}
+              {t.audioMissing.replace('{file}', track.src.replace('/tracks/', ''))}
             </p>
           )}
         </div>
