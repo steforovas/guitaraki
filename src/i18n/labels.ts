@@ -1,4 +1,4 @@
-import type { Difficulty, Hand } from '../data/songs'
+import type { Hand } from '../data/songs'
 import type { Messages } from './messages'
 
 export function tagLabel(t: Messages, tag: string) {
@@ -7,12 +7,6 @@ export function tagLabel(t: Messages, tag: string) {
   if (tag === 'chromatic') return t.tagChromatic
   if (tag === 'minor') return t.tagMinor
   return tag
-}
-
-export function difficultyLabel(t: Messages, value: Difficulty) {
-  if (value === 'beginner') return t.difficultyBeginner
-  if (value === 'intermediate') return t.difficultyIntermediate
-  return t.difficultyAdvanced
 }
 
 export function handLabel(t: Messages, value: Hand) {
