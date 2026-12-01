@@ -6,5 +6,6 @@ export function tagLabel(t: Messages, tag: string) {
   if (tag === 'chromatic') return t.tagChromatic
   if (tag === 'minor') return t.tagMinor
   if (tag === 'standard') return t.tagStandard
+  if (tag === 'alternate') return t.tagAlternate
   return tag
 }

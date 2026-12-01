@@ -135,19 +135,12 @@ export function TrackCard({
                 <span className={`block text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-amber' : 'text-clay'}`}>
                   {t.tuning}
                 </span>
-                {track.alternateTuning && (
-                  <span className={`mt-0.5 block text-xs ${featured ? 'text-paper/70' : 'text-ink/60'}`}>
-                    {t.alternateTuning}
-                  </span>
-                )}
                 <span className={`mt-0.5 block font-mono text-sm tracking-wide ${featured ? 'text-paper' : 'text-ink'}`}>
                   {emphasizeASharp(track.tuning)}
                 </span>
-                {!track.alternateTuning && (
-                  <span className={`mt-1 block text-xs ${featured ? 'text-paper/45' : 'text-ink/45'}`}>
-                    #{tagLabel(t, 'standard')}
-                  </span>
-                )}
+                <span className={`mt-1 block text-xs ${featured ? 'text-paper/45' : 'text-ink/45'}`}>
+                  #{tagLabel(t, track.alternateTuning ? 'alternate' : 'standard')}
+                </span>
               </p>
             ) : (
               <span />

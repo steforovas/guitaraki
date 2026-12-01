@@ -27,7 +27,6 @@ export const messages = {
     riffs: 'Riffs',
 
     tuning: 'Tuning',
-    alternateTuning: 'Alternated tuning',
     repeatOn: 'Repeat on',
     repeatOff: 'Repeat off',
     download: 'Download',
@@ -51,6 +50,7 @@ export const messages = {
     tagChromatic: 'chromatic',
     tagMinor: 'minor',
     tagStandard: 'standard',
+    tagAlternate: 'alternate',
   },
   el: {
     tagline: 'ένας απλός τρόπος να μάθεις μουσική',
@@ -76,7 +76,6 @@ export const messages = {
     riffs: 'Riff',
 
     tuning: 'Κούρδισμα',
-    alternateTuning: 'Εναλλακτικό κούρδισμα',
     repeatOn: 'Επανάληψη ενεργή',
     repeatOff: 'Επανάληψη ανενεργή',
     download: 'Λήψη',
@@ -100,6 +99,7 @@ export const messages = {
     tagChromatic: 'χρωματική',
     tagMinor: 'μινόρε',
     tagStandard: 'standard',
+    tagAlternate: 'εναλλακτικό',
   },
 } as const
 
