@@ -29,7 +29,7 @@ export type Project = {
 // audio files live in public/audio. paths stay relative to the site root.
 export const project: Project = {
   id: 'track-1',
-  title: { en: 'Track 1', el: 'Κομμάτι 1' },
+  title: { en: 'Shine on you crazy rock', el: 'Shine on you crazy rock' },
   description: {
     en: 'Learn each riff on its own, then play it over the backing track.',
     el: 'Μάθε κάθε riff χωριστά και μετά παίξ’ το πάνω στο backing track.',

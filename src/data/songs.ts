@@ -19,7 +19,7 @@ export type Song = {
 export const songs: Song[] = [
   {
     id: 'track-1',
-    title: { en: 'Track 1', el: 'Κομμάτι 1' },
+    title: { en: 'Shine on you crazy rock', el: 'Shine on you crazy rock' },
     description: {
       en: 'Learn each riff on its own, then play it over the backing track.',
       el: 'Μάθε κάθε riff χωριστά και μετά παίξ’ το πάνω στο backing track.',
@@ -32,7 +32,7 @@ export const songs: Song[] = [
   },
   {
     id: 'track-2',
-    title: { en: 'Track 2', el: 'Κομμάτι 2' },
+    title: { en: 'People are lazy', el: 'People are lazy' },
     description: { en: 'Coming soon.', el: 'Έρχεται σύντομα.' },
     available: false,
     tags: ['pentatonic'],
