@@ -91,7 +91,7 @@ export function PracticeView() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t.searchPlaceholder}
-            className="w-full rounded-md border border-line/80 bg-paper/80 px-3 py-2.5 text-sm text-ink outline-none transition-colors placeholder:text-ink/35 focus:border-ink/25 focus:bg-paper"
+            className="w-full border-0 border-b border-line bg-transparent px-0 py-2 text-sm text-ink outline-none transition-colors placeholder:text-ink/35 focus:border-ink/40"
           />
         </label>
 

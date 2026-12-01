@@ -25,7 +25,7 @@ export function SongCard({ song, onSelect }: SongCardProps) {
         available ? 'cursor-pointer hover:-translate-y-0.5' : 'cursor-default opacity-55'
       }`}
     >
-      <div className="relative overflow-hidden rounded-lg ring-1 ring-ink/4 transition-[box-shadow,transform] duration-200 group-hover:ring-ink/8 group-hover:shadow-[0_8px_24px_rgb(26_24_22/6%)]">
+      <div className="relative overflow-hidden rounded-lg transition-transform duration-200">
         <div className="aspect-square">
           {song.cover === 'track-1' ? <Track1Cover /> : <Track2Cover />}
         </div>
