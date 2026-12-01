@@ -2,15 +2,12 @@ import { project } from './project'
 import type { Project } from './project'
 import type { LocalizedString } from '../i18n/messages'
 
-export type Hand = 'left' | 'right' | 'both'
-
 export type Song = {
   id: string
   title: LocalizedString
   description: LocalizedString
   available: boolean
   tags: string[]
-  hand: Hand
   project: Project | null
 }
 
@@ -24,7 +21,6 @@ export const songs: Song[] = [
     },
     available: true,
     tags: ['pentatonic', 'arpeggio'],
-    hand: 'both',
     project,
   },
   {
@@ -36,10 +32,8 @@ export const songs: Song[] = [
     },
     available: false,
     tags: ['chromatic', 'minor'],
-    hand: 'right',
     project: null,
   },
 ]
 
 export const allTags = [...new Set(songs.flatMap((song) => song.tags))].sort()
-export const hands: Hand[] = ['left', 'right', 'both']

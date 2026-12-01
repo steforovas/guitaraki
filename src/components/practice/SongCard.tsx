@@ -1,6 +1,6 @@
 import type { Song } from '../../data/songs'
 import { pick } from '../../i18n/messages'
-import { handLabel, tagLabel } from '../../i18n/labels'
+import { tagLabel } from '../../i18n/labels'
 import { useLocale } from '../../i18n/locale'
 
 type SongCardProps = {
@@ -43,9 +43,6 @@ export function SongCard({ song, onSelect }: SongCardProps) {
             {tagLabel(t, tag)}
           </span>
         ))}
-        <span className="rounded-full bg-ink/4 px-2 py-0.5 text-[11px] tracking-wide text-ink/55">
-          {handLabel(t, song.hand)}
-        </span>
       </div>
     </button>
   )
