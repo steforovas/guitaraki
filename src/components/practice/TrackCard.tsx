@@ -39,6 +39,7 @@ export function TrackCard({
   const { locale, t } = useLocale()
   const [knownDuration, setKnownDuration] = useState(0)
   const title = pick(locale, track.title)
+  const description = pick(locale, track.description).trim()
   const startsAtSeconds = track.startsAt ? parseTime(track.startsAt) : null
 
   useEffect(() => {
@@ -70,6 +71,11 @@ export function TrackCard({
         <PlayButton featured={featured} playing={playing} onPlay={onPlay} label={title} />
         <div className="min-w-0 flex-1">
           <p className="font-display text-lg leading-tight">{title}</p>
+          {description && (
+            <p className={`mt-1 text-sm leading-relaxed ${featured ? 'text-paper/65' : 'text-ink/60'}`}>
+              {description}
+            </p>
+          )}
           {track.startsAt && startsAtSeconds !== null && (
             <p className={`mt-1 text-xs ${featured ? 'text-paper/55' : 'text-ink/50'}`}>
               {t.startsAt}{' '}

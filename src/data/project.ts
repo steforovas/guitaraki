@@ -79,7 +79,7 @@ export const project: Project = {
       startsAt: '0:08',
       tag: 'pentatonic',
       title: { en: 'Riff 1', el: 'Riff 1' },
-      description: { en: 'The first riff.', el: 'Το πρώτο riff.' },
+      description: { en: '', el: '' },
       src: `${trackRoot}/audio/riff-1.mp3`,
       notes: {
         kind: 'tab',
@@ -97,7 +97,7 @@ export const project: Project = {
       startsAt: '0:10',
       tag: 'arpeggio',
       title: { en: 'Riff 2', el: 'Riff 2' },
-      description: { en: 'The second riff.', el: 'Το δεύτερο riff.' },
+      description: { en: '', el: '' },
       src: `${trackRoot}/audio/riff-2.mp3`,
       notes: {
         kind: 'tab',
@@ -115,7 +115,7 @@ export const project: Project = {
       startsAt: '0:10',
       tag: 'arpeggio',
       title: { en: 'Riff 3', el: 'Riff 3' },
-      description: { en: 'The third riff.', el: 'Το τρίτο riff.' },
+      description: { en: '', el: '' },
       src: `${trackRoot}/audio/riff-3.mp3`,
       notes: {
         kind: 'tab',
@@ -133,7 +133,7 @@ export const project: Project = {
       startsAt: '0:10',
       tag: 'pentatonic',
       title: { en: 'Riff 4', el: 'Riff 4' },
-      description: { en: 'The fourth riff.', el: 'Το τέταρτο riff.' },
+      description: { en: '', el: '' },
       src: `${trackRoot}/audio/riff-4.mp3`,
       notes: {
         kind: 'tab',
@@ -151,7 +151,10 @@ export const project: Project = {
       startsAt: '0:10',
       tag: 'pentatonic',
       title: { en: 'Riff 5', el: 'Riff 5' },
-      description: { en: 'The fifth riff.', el: 'Το πέμπτο riff.' },
+      description: {
+        en: 'A variation of riff 4, but one octave higher.',
+        el: 'Παραλλαγή του riff 4 αλλά μια οκτάβα ψηλότερα.',
+      },
       src: `${trackRoot}/audio/riff-5.mp3`,
       notes: {
         kind: 'tab',
