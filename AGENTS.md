@@ -6,7 +6,7 @@ A simple way to learn music. React + Vite + TypeScript. Bilingual English / Gree
 
 - Prefer early returns with negative `if` checks.
 - Comments start lowercase.
-- Keep UI clean; preserve the warm paper palette (`ink`, `paper`, `sand`, `clay`, `amber`, `sea`).
+- Keep UI clean and pale/fresh; palette tokens are `ink`, `paper`, `sand`, `clay`, `amber`, `sea`.
 - Brand name `guitaraki` stays untranslated.
 - UI chrome and content are bilingual via `src/i18n`. Tags and enums stay English ids; labels are localized.
 - Do not invent new top-level navigation without updating this glossary.
@@ -15,8 +15,8 @@ A simple way to learn music. React + Vite + TypeScript. Bilingual English / Gree
 
 | Term | Meaning |
 | --- | --- |
-| **Main switch** | The Theory / Practice control. Desktop: header. Mobile: bottom bar. Code: `MainSwitch`. |
-| **Language switch** | The EN / ΕΛ control, absolutely positioned on the far right of the header. Code: `LanguageSwitch`. |
+| **Main switch** | The Theory / Practice control with a sliding underline. Desktop: header. Mobile: bottom bar. Code: `MainSwitch`. |
+| **Language switch** | The EN / ΕΛ control with a sliding underline, absolutely positioned on the far right of the header. Code: `LanguageSwitch`. |
 | **Theory** | Lessons / subjects (left list + right article on desktop). Greek: Θεωρία. |
 | **Practice** | Song grid with filters, then song detail / player. Greek: Εξάσκηση. |
 | **Subject** | A Theory lesson (`src/data/subjects.ts`), e.g. Tuning / Κούρδισμα. |

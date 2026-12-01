@@ -91,7 +91,7 @@ export function PracticeView() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t.searchPlaceholder}
-            className="w-full rounded-md border border-line bg-paper px-3 py-2.5 text-sm text-ink outline-none transition-colors placeholder:text-ink/40 focus:border-ink/40"
+            className="w-full rounded-md border border-line/80 bg-paper/80 px-3 py-2.5 text-sm text-ink outline-none transition-colors placeholder:text-ink/35 focus:border-ink/25 focus:bg-paper"
           />
         </label>
 
@@ -152,7 +152,7 @@ function FilterChip({ label, active, onClick }: { label: string; active: boolean
       onClick={onClick}
       aria-pressed={active}
       className={`rounded-full px-2.5 py-1 text-[11px] tracking-wide transition-colors ${
-        active ? 'bg-ink text-paper' : 'bg-paper text-ink/70 ring-1 ring-line hover:ring-ink/30'
+        active ? 'bg-ink text-paper' : 'bg-transparent text-ink/55 ring-1 ring-line/80 hover:text-ink hover:ring-ink/25'
       }`}
     >
       {label}

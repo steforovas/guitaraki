@@ -3,13 +3,13 @@
 @theme {
   --font-display: 'Source Sans 3', sans-serif;
   --font-sans: 'Source Sans 3', sans-serif;
-  --color-ink: #1c1612;
-  --color-paper: #fbf7f1;
-  --color-sand: #efe6d8;
-  --color-line: #e3d6c4;
-  --color-clay: #8d5a3c;
-  --color-amber: #e4a15a;
-  --color-sea: #3d5c6e;
+  --color-ink: #1a1816;
+  --color-paper: #ffffff;
+  --color-sand: #f5f4f1;
+  --color-line: #e4e2dc;
+  --color-clay: #8f6a4f;
+  --color-amber: #d9a05a;
+  --color-sea: #4a6574;
   --animate-fade-in: fade-in 200ms ease-out;
 }
 
@@ -47,6 +47,17 @@ body {
 
 #root {
   min-height: 100svh;
+}
+
+button,
+a,
+[role='button'] {
+  cursor: pointer;
+}
+
+button:disabled,
+a[aria-disabled='true'] {
+  cursor: default;
 }
 
 .score .at-cursor-bar {
