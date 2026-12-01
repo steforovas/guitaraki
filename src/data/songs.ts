@@ -21,8 +21,8 @@ export const songs: Song[] = [
     id: 'track-1',
     title: { en: 'Shine on you crazy rock', el: 'Shine on you crazy rock' },
     description: {
-      en: 'Learn each riff on its own, then play it over the backing track.',
-      el: 'Μάθε κάθε riff χωριστά και μετά παίξ’ το πάνω στο backing track.',
+      en: 'A piece in Gm (G minor) for learning the pentatonic. It has a rhythmic backing track and riffs on the pentatonic scale.',
+      el: 'Κομμάτι σε Gm (Σολ μινόρε) για εκμάθηση της πεντατονικής. Περιλαμβάνει ρυθμικό backing track και riffs πάνω στην πεντατονική κλίμακα.',
     },
     available: true,
     tags: ['pentatonic', 'arpeggio'],
