@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Track } from '../../data/project'
 import { pick } from '../../i18n/messages'
 import { tagLabel } from '../../i18n/labels'
@@ -169,26 +169,7 @@ export function TrackCard({
             >
               {repeat ? t.repeatOn : t.repeatOff}
             </button>
-            <a
-              href={track.src}
-              download
-              className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
-                featured ? 'bg-white/10 text-paper hover:bg-white/20' : 'bg-sand text-ink hover:bg-line'
-              }`}
-            >
-              {t.download}
-            </a>
-            {track.pdf && (
-              <a
-                href={track.pdf}
-                download
-                className={`rounded-full px-2.5 py-1 text-xs transition-colors ${
-                  featured ? 'bg-white/10 text-paper hover:bg-white/20' : 'bg-sand text-ink hover:bg-line'
-                }`}
-              >
-                {t.downloadPdf}
-              </a>
-            )}
+            <DownloadMenu track={track} featured={featured} />
           </div>
         </div>
         {track.sheet && <Score file={track.sheet} audio={track.sheetAudio} featured={featured} />}
@@ -232,6 +213,89 @@ export function TrackCard({
         )}
       </div>
     </article>
+  )
+}
+
+function DownloadMenu({ track, featured }: { track: Track; featured?: boolean }) {
+  const { t } = useLocale()
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const buttonClass = `inline-flex items-center rounded-full px-2.5 py-1 text-xs transition-colors ${
+    featured ? 'bg-white/10 text-paper hover:bg-white/20' : 'bg-sand text-ink hover:bg-line'
+  }`
+
+  useEffect(() => {
+    if (!open) return
+
+    function onPointer(event: PointerEvent) {
+      if (rootRef.current?.contains(event.target as Node)) return
+      setOpen(false)
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      setOpen(false)
+    }
+
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  if (!track.pdf) {
+    return (
+      <a href={track.src} download className={buttonClass}>
+        {t.download}
+      </a>
+    )
+  }
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => setOpen((value) => !value)}
+        className={buttonClass}
+      >
+        {t.download}
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" className="ml-1">
+          <path
+            d="M2 3.5 5 6.5 8 3.5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
+      {open && (
+        <div role="menu" className="absolute top-full right-0 z-20 mt-1 min-w-28 rounded-md border border-line bg-paper py-1">
+          <a
+            role="menuitem"
+            href={track.src}
+            download
+            onClick={() => setOpen(false)}
+            className="block px-3 py-1.5 text-xs text-ink hover:bg-sand"
+          >
+            {t.downloadSong}
+          </a>
+          <a
+            role="menuitem"
+            href={track.pdf}
+            download
+            onClick={() => setOpen(false)}
+            className="block px-3 py-1.5 text-xs text-ink hover:bg-sand"
+          >
+            {t.downloadScore}
+          </a>
+        </div>
+      )}
+    </div>
   )
 }
 
