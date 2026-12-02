@@ -3,7 +3,7 @@ import { useLocale } from '../i18n/locale'
 import type { Locale } from '../i18n/messages'
 import { ToolsIcon } from './icons'
 
-export type Mode = 'theory' | 'practice'
+export type Mode = 'theory' | 'practice' | 'tools'
 
 type AppShellProps = {
   mode: Mode
@@ -95,7 +95,7 @@ function MainSwitch({
       <span
         aria-hidden="true"
         className={`absolute bottom-0 left-0 h-0.5 w-1/2 bg-ink transition-transform duration-200 ease-out ${
-          mode === 'practice' ? 'translate-x-full' : 'translate-x-0'
+          mode === 'tools' ? 'opacity-0' : mode === 'practice' ? 'translate-x-full' : 'translate-x-0'
         }`}
       />
       <button
@@ -120,7 +120,11 @@ function MainSwitch({
         <button
           type="button"
           aria-label={t.tools}
-          className="absolute top-1/2 left-full -translate-y-1/2 p-1 text-ink/45 transition-colors hover:text-ink"
+          aria-pressed={mode === 'tools'}
+          onClick={() => onModeChange('tools')}
+          className={`absolute top-1/2 left-full -translate-y-1/2 p-1 transition-colors ${
+            mode === 'tools' ? 'text-ink' : 'text-ink/45 hover:text-ink'
+          }`}
         >
           <ToolsIcon />
         </button>

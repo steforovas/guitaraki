@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { songs, type Song } from '../../data/songs'
 import { useLocale } from '../../i18n/locale'
-import { Metronome } from '../Metronome'
 import { SongCard } from './SongCard'
 import { SongDetail } from './SongDetail'
 
@@ -13,7 +12,6 @@ export function PracticeView() {
 
   return (
     <div>
-      <Metronome />
       {selected?.project ? (
         <div className="animate-fade-in">
           <SongDetail project={selected.project} onBack={() => setSelectedId(null)} />

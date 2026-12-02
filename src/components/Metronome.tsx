@@ -113,20 +113,19 @@ export function Metronome() {
   }
 
   return (
-    <section className="mb-8 rounded-md border border-line bg-paper p-3 sm:p-4">
+    <section className="w-fit rounded-md border border-line bg-paper px-3 py-2.5">
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={() => void toggle()}
           aria-pressed={playing}
           aria-label={playing ? t.pauseMetronome : t.playMetronome}
-          className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
         >
           {playing ? <PauseIcon /> : <PlayIcon />}
         </button>
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-medium tracking-[0.16em] text-clay uppercase">{t.metronome}</p>
-          <div className="mt-2 flex items-center gap-3">
+        <div>
+          <div className="flex items-center gap-2">
             <input
               type="range"
               min={MIN_BPM}
@@ -134,9 +133,9 @@ export function Metronome() {
               value={bpm}
               aria-label={t.bpm}
               onChange={(event) => applyBpm(event.target.valueAsNumber)}
-              className="h-1 w-full cursor-pointer accent-ink"
+              className="h-1 w-24 cursor-pointer accent-clay"
             />
-            <label className="flex shrink-0 items-baseline gap-1">
+            <label className="flex items-baseline gap-1">
               <input
                 type="number"
                 min={MIN_BPM}
@@ -149,20 +148,20 @@ export function Metronome() {
                   if (event.key !== 'Enter') return
                   applyBpm(Number(bpmText))
                 }}
-                className="w-14 border-b border-line bg-transparent text-right font-display text-lg leading-none text-ink outline-none focus:border-ink"
+                className="w-10 border-b border-line bg-transparent text-right font-display text-base leading-none text-ink outline-none focus:border-ink"
               />
               <span className="text-[11px] tracking-wide text-clay uppercase">{t.bpm}</span>
             </label>
           </div>
+          <div className="mt-2 flex gap-1.5" aria-hidden="true">
+            {Array.from({ length: BEATS }, (_, index) => (
+              <span
+                key={index}
+                className={`size-1.5 rounded-full ${playing && beat === index ? 'bg-amber' : 'bg-line'}`}
+              />
+            ))}
+          </div>
         </div>
-      </div>
-      <div className="mt-3 flex gap-1.5 pl-14" aria-hidden="true">
-        {Array.from({ length: BEATS }, (_, index) => (
-          <span
-            key={index}
-            className={`size-2 rounded-full ${playing && beat === index ? 'bg-amber' : 'bg-line'}`}
-          />
-        ))}
       </div>
     </section>
   )
