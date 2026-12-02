@@ -24,6 +24,7 @@ export type Project = {
   id: string
   title: LocalizedString
   description: LocalizedString
+  scorePdf: string | null
   tracks: Track[]
 }
 
@@ -37,6 +38,7 @@ export const project: Project = {
     en: 'A piece in Gm (G minor) for learning the pentatonic. It has a rhythmic backing track and riffs on the pentatonic scale.',
     el: 'Κομμάτι σε Gm (Σολ μινόρε) για εκμάθηση της πεντατονικής. Περιλαμβάνει ρυθμικό backing track και riffs πάνω στην πεντατονική κλίμακα.',
   },
+  scorePdf: `${trackRoot}/score/all.pdf`,
   tracks: [
     {
       id: 'backing',

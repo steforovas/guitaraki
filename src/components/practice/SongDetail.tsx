@@ -179,7 +179,18 @@ export function SongDetail({ project, onBack }: SongDetailProps) {
       )}
 
       <section>
-        <h2 className="mb-3 text-xs font-medium tracking-[0.18em] text-clay uppercase">{t.riffs}</h2>
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <h2 className="text-xs font-medium tracking-[0.18em] text-clay uppercase">{t.riffs}</h2>
+          {project.scorePdf && (
+            <a
+              href={project.scorePdf}
+              download
+              className="inline-flex items-center rounded-full border border-line bg-paper px-2.5 py-1 text-xs text-ink transition-colors hover:border-ink/40"
+            >
+              {t.downloadAll}
+            </a>
+          )}
+        </div>
         <ul className="flex flex-col gap-2">
           {riffs.map((track) => (
             <li key={track.id}>
