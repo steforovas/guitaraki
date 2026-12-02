@@ -191,7 +191,7 @@ export function TrackCard({
             )}
           </div>
         </div>
-        {track.sheet && track.sheetAudio && <Score file={track.sheet} audio={track.sheetAudio} featured={featured} />}
+        {track.sheet && <Score file={track.sheet} audio={track.sheetAudio} featured={featured} />}
         {track.notes.kind === 'tab' && track.notes.body && (
           <>
             <p className={`mb-1 text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>

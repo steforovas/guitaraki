@@ -19,6 +19,7 @@ A simple way to learn music. React + Vite + TypeScript. Bilingual English / Gree
 | **Language switch** | The EN / ΕΛ control with a sliding underline, absolutely positioned on the far right of the header. Code: `LanguageSwitch`. |
 | **Theory** | Lessons / subjects (left list + right article on desktop). Greek: Θεωρία. |
 | **Practice** | Song grid with filters, then song detail / player. Greek: Εξάσκηση. |
+| **Tools** | Wrench icon absolutely positioned on the right of the Practice tab, in the header and the mobile bottom bar. Code: `ToolsIcon`. |
 | **Subject** | A Theory lesson (`src/data/subjects.ts`), e.g. Tuning / Κούρδισμα. |
 | **Song** | A Practice catalog card (`src/data/songs.ts`) with title, description, tags. |
 | **Track** | An audio piece inside a song project (`src/data/project.ts`): backing or riff. |

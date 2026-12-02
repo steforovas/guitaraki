@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '../../i18n/locale'
 import { PauseIcon, PlayIcon } from '../icons'
 
-export function Score({ file, audio, featured }: { file: string; audio: string; featured?: boolean }) {
+export function Score({ file, audio, featured }: { file: string; audio: string | null; featured?: boolean }) {
   const { t } = useLocale()
   const hostRef = useRef<HTMLDivElement>(null)
   const apiRef = useRef<alphaTab.AlphaTabApi | null>(null)
@@ -29,10 +29,11 @@ export function Score({ file, audio, featured }: { file: string; audio: string; 
         staveProfile: alphaTab.StaveProfile.Default,
         stretchForce: 1.8,
         justifyLastSystem: true,
+        barsPerRow: 8,
         padding: [35, 0],
       },
       player: {
-        playerMode: alphaTab.PlayerMode.EnabledBackingTrack,
+        playerMode: audio ? alphaTab.PlayerMode.EnabledBackingTrack : alphaTab.PlayerMode.Disabled,
         enableCursor: true,
         scrollMode: alphaTab.ScrollMode.Off,
       },
@@ -54,18 +55,17 @@ export function Score({ file, audio, featured }: { file: string; audio: string; 
       score.stylesheet.singleTrackTrackNamePolicy = alphaTab.model.TrackNamePolicy.Hidden
       score.stylesheet.multiTrackTrackNamePolicy = alphaTab.model.TrackNamePolicy.Hidden
 
-      // part 1 declares 5 staff lines and 6 tunings, so its fret numbers sit on the
-      // wrong strings. part 2 is a real 6-string tab with the same pitches, so show
-      // both staves from that part. its clef is TAB only; the octave mark matches
-      // how the notation part is written.
+      // older exports put a broken 5-line staff in part 1 and the real tab in part 2.
+      // part 2 is tab only, so show notation on it too. the octave mark matches the
+      // written guitar clef. a single part already contains both staves.
       const tab = score.tracks[1]
-      if (tab) {
-        for (const staff of tab.staves) {
-          staff.showStandardNotation = true
-          staff.showTablature = true
-          for (const bar of staff.bars) {
-            bar.clefOttava = 3
-          }
+      if (!tab) return
+
+      for (const staff of tab.staves) {
+        staff.showStandardNotation = true
+        staff.showTablature = true
+        for (const bar of staff.bars) {
+          bar.clefOttava = 3
         }
       }
     })
@@ -77,17 +77,22 @@ export function Score({ file, audio, featured }: { file: string; audio: string; 
     })
 
     async function load() {
-      const [scoreResponse, audioResponse] = await Promise.all([fetch(`${file}?t=${Date.now()}`), fetch(audio)])
-      if (!scoreResponse.ok || !audioResponse.ok || disposed || !api) return
+      const scoreResponse = await fetch(`${file}?t=${Date.now()}`)
+      if (!scoreResponse.ok || disposed || !api) return
 
       const score = alphaTab.importer.ScoreLoader.loadScoreFromBytes(new Uint8Array(await scoreResponse.arrayBuffer()))
-      const backingTrack = new alphaTab.model.BackingTrack()
-      backingTrack.rawAudioFile = new Uint8Array(await audioResponse.arrayBuffer())
-      score.backingTrack = backingTrack
-      score.applyFlatSyncPoints([{ barIndex: 0, barPosition: 0, barOccurence: 0, millisecondOffset: 0 }])
+      if (audio) {
+        const audioResponse = await fetch(audio)
+        if (!audioResponse.ok || disposed || !api) return
+        const backingTrack = new alphaTab.model.BackingTrack()
+        backingTrack.rawAudioFile = new Uint8Array(await audioResponse.arrayBuffer())
+        score.backingTrack = backingTrack
+        score.applyFlatSyncPoints([{ barIndex: 0, barPosition: 0, barOccurence: 0, millisecondOffset: 0 }])
+      }
 
       if (disposed) return
-      api.load(score, [1])
+      const trackIndex = score.tracks.length > 1 ? 1 : 0
+      api.load(score, [trackIndex])
     }
 
     load()
@@ -112,17 +117,19 @@ export function Score({ file, audio, featured }: { file: string; audio: string; 
   return (
     <div>
       <p className={`text-[11px] tracking-[0.16em] uppercase ${featured ? 'text-paper/50' : 'text-clay'}`}>{t.score}</p>
-      <button
-        type="button"
-        onClick={toggleScore}
-        disabled={!ready}
-        className={`mb-1 inline-flex items-center gap-1.5 text-xs transition-colors disabled:opacity-40 ${
-          featured ? 'text-amber hover:text-paper' : 'text-clay hover:text-ink'
-        }`}
-      >
-        {scorePlaying ? <PauseIcon /> : <PlayIcon />}
-        {scorePlaying ? t.pause : t.followAlong}
-      </button>
+      {audio && (
+        <button
+          type="button"
+          onClick={toggleScore}
+          disabled={!ready}
+          className={`mb-1 inline-flex items-center gap-1.5 text-xs transition-colors disabled:opacity-40 ${
+            featured ? 'text-amber hover:text-paper' : 'text-clay hover:text-ink'
+          }`}
+        >
+          {scorePlaying ? <PauseIcon /> : <PlayIcon />}
+          {scorePlaying ? t.pause : t.followAlong}
+        </button>
+      )}
       <div ref={hostRef} className="score overflow-x-auto bg-paper [&_svg]:mx-auto [&_svg]:block" />
     </div>
   )

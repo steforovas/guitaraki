@@ -7,6 +7,7 @@ export const messages = {
     tagline: 'a simple way to learn music',
     theory: 'Theory',
     practice: 'Practice',
+    tools: 'Tools',
     mainNav: 'Main',
     language: 'Language',
 
@@ -45,6 +46,11 @@ export const messages = {
     pauseTrack: 'Pause',
     audioMissing: 'Audio file not found. Add {file} to public/tracks.',
 
+    metronome: 'Metronome',
+    bpm: 'BPM',
+    playMetronome: 'Start metronome',
+    pauseMetronome: 'Stop metronome',
+
     tagPentatonic: 'pentatonic',
     tagArpeggio: 'arpeggio',
     tagChromatic: 'chromatic',
@@ -57,6 +63,7 @@ export const messages = {
     tagline: 'ένας απλός τρόπος να μάθεις μουσική',
     theory: 'Θεωρία',
     practice: 'Εξάσκηση',
+    tools: 'Εργαλεία',
     mainNav: 'Κύριο μενού',
     language: 'Γλώσσα',
 
@@ -94,6 +101,11 @@ export const messages = {
     playTrack: 'Αναπαραγωγή',
     pauseTrack: 'Παύση',
     audioMissing: 'Το αρχείο ήχου δεν βρέθηκε. Πρόσθεσε το {file} στο public/tracks.',
+
+    metronome: 'Μετρονόμος',
+    bpm: 'BPM',
+    playMetronome: 'Εκκίνηση μετρονόμου',
+    pauseMetronome: 'Διακοπή μετρονόμου',
 
     tagPentatonic: 'πεντατονική',
     tagArpeggio: 'άρπισμα',
