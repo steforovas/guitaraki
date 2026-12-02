@@ -9,10 +9,11 @@ type SongDetailProps = {
   project: Project
   description: LocalizedString
   image: string
+  songKey: string
   onBack: () => void
 }
 
-export function SongDetail({ project, description, image, onBack }: SongDetailProps) {
+export function SongDetail({ project, description, image, songKey, onBack }: SongDetailProps) {
   const { locale, t } = useLocale()
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const backing = project.tracks.find((track) => track.role === 'backing')
@@ -160,6 +161,7 @@ export function SongDetail({ project, description, image, onBack }: SongDetailPr
             {pick(locale, project.title)}
           </h1>
         </div>
+        <p className="mt-3 text-xs text-ink/45">#{songKey}</p>
         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink/65">{pick(locale, description)}</p>
       </header>
 

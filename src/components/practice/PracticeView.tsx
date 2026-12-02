@@ -18,6 +18,7 @@ export function PracticeView() {
             project={selected.project}
             description={selected.longDescription}
             image={selected.image}
+            songKey={selected.key}
             onBack={() => setSelectedId(null)}
           />
         </div>

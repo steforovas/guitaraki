@@ -8,6 +8,7 @@ export type Song = {
   shortDescription: LocalizedString
   longDescription: LocalizedString
   image: string
+  key: string
   available: boolean
   tags: string[]
   project: Project | null
@@ -26,6 +27,7 @@ export const songs: Song[] = [
       el: 'Κομμάτι σε ύφος Pink Floyd για εξάσκηση στη Σολ μινόρε (Gm) πεντατονική. Περιλαμβάνει riffs και ρυθμικό backing track.',
     },
     image: '/covers/wish-you-were-here.jpg',
+    key: 'Gm',
     available: true,
     tags: ['pentatonic', 'arpeggio'],
     project,
@@ -42,6 +44,7 @@ export const songs: Song[] = [
       el: 'Διασκευή του «People Are Strange» των The Doors σε Σολ μινόρε (Gm), για εξάσκηση στη χρωματική και στη μινόρε κλίμακα. Στο backing track, η πρώτη κιθάρα παίζει την εισαγωγική μελωδία με αρπίσματα και στη συνέχεια κρατά τον ρυθμό με power chords. Η δεύτερη κιθάρα παίζει σόλο φράσεις βασισμένες στις δύο κλίμακες.',
     },
     image: '/covers/strange-days.jpg',
+    key: 'Gm',
     available: false,
     tags: ['chromatic', 'minor'],
     project: null,
