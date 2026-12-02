@@ -8,10 +8,11 @@ import { TrackCard } from './TrackCard'
 type SongDetailProps = {
   project: Project
   description: LocalizedString
+  image: string
   onBack: () => void
 }
 
-export function SongDetail({ project, description, onBack }: SongDetailProps) {
+export function SongDetail({ project, description, image, onBack }: SongDetailProps) {
   const { locale, t } = useLocale()
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const backing = project.tracks.find((track) => track.role === 'backing')
@@ -153,9 +154,12 @@ export function SongDetail({ project, description, onBack }: SongDetailProps) {
       </button>
 
       <header className="mb-8">
-        <h1 className="font-display text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl">
-          {pick(locale, project.title)}
-        </h1>
+        <div className="flex items-center gap-3">
+          <img src={image} alt="" className="size-14 shrink-0 rounded-md object-cover" />
+          <h1 className="font-display text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl">
+            {pick(locale, project.title)}
+          </h1>
+        </div>
         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink/65">{pick(locale, description)}</p>
       </header>
 

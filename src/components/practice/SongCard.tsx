@@ -27,7 +27,10 @@ export function SongCard({ song, onSelect }: SongCardProps) {
       }`}
     >
       <div className="flex items-start justify-between gap-3">
-        <h3 className="font-display text-lg leading-tight font-semibold text-ink">{pick(locale, song.title)}</h3>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <img src={song.image} alt="" className="size-12 shrink-0 rounded-md object-cover" />
+          <h3 className="font-display text-lg leading-tight font-semibold text-ink">{pick(locale, song.title)}</h3>
+        </div>
         {!available && (
           <span className="shrink-0 rounded-full bg-ink/8 px-2 py-0.5 text-[11px] tracking-wide text-ink/55">
             {t.soon}
