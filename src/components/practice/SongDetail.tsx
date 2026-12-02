@@ -152,8 +152,7 @@ export function SongDetail({ project, onBack }: SongDetailProps) {
       </button>
 
       <header className="mb-8">
-        <p className="text-xs font-medium tracking-[0.18em] text-clay uppercase">{t.songEyebrow}</p>
-        <h1 className="font-display mt-2 text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl">
+        <h1 className="font-display text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl">
           {pick(locale, project.title)}
         </h1>
         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink/65">{pick(locale, project.description)}</p>

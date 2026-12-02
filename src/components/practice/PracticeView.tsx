@@ -19,8 +19,7 @@ export function PracticeView() {
       ) : (
         <div className="animate-fade-in">
           <header className="mb-6">
-            <p className="text-xs font-medium tracking-[0.18em] text-clay uppercase">{t.practiceEyebrow}</p>
-            <h1 className="font-display mt-2 text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl">
+            <h1 className="font-display text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl">
               {t.songs}
             </h1>
           </header>

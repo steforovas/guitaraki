@@ -11,11 +11,9 @@ export const messages = {
     mainNav: 'Main',
     language: 'Language',
 
-    theoryEyebrow: 'Theory',
     subjects: 'Subjects',
     subjectsNav: 'Subjects',
 
-    practiceEyebrow: 'Practice',
     songs: 'Songs',
     searchLabel: 'Search songs and tags',
     searchPlaceholder: 'Search songs or tags',
@@ -23,7 +21,6 @@ export const messages = {
     noSongs: 'No songs match these filters.',
     soon: 'Soon',
 
-    songEyebrow: 'Song',
     allSongs: 'All songs',
     riffs: 'Riffs',
 
@@ -69,11 +66,9 @@ export const messages = {
     mainNav: 'Κύριο μενού',
     language: 'Γλώσσα',
 
-    theoryEyebrow: 'Θεωρία',
     subjects: 'Θέματα',
     subjectsNav: 'Θέματα',
 
-    practiceEyebrow: 'Εξάσκηση',
     songs: 'Κομμάτια',
     searchLabel: 'Αναζήτηση κομματιών και ετικετών',
     searchPlaceholder: 'Αναζήτηση κομματιών ή ετικετών',
@@ -81,7 +76,6 @@ export const messages = {
     noSongs: 'Κανένα κομμάτι δεν ταιριάζει με αυτά τα φίλτρα.',
     soon: 'Σύντομα',
 
-    songEyebrow: 'Κομμάτι',
     allSongs: 'Όλα τα κομμάτια',
     riffs: 'Riff',
 
