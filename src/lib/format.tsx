@@ -15,8 +15,3 @@ export function parseTime(value: string) {
   return nums[0] * 3600 + nums[1] * 60 + nums[2]
 }
 
-export function emphasizeASharp(text: string) {
-  return text.split(/(A#)/).map((part, index) =>
-    part === 'A#' ? <strong key={index}>{part}</strong> : <span key={index}>{part}</span>,
-  )
-}

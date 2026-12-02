@@ -43,8 +43,8 @@ export const project: Project = {
     {
       id: 'backing',
       role: 'backing',
-      alternateTuning: true,
-      tuning: 'E A D G A# E',
+      alternateTuning: false,
+      tuning: 'E A D G B E',
       sheet: null,
       sheetAudio: null,
       pdf: null,
@@ -52,20 +52,20 @@ export const project: Project = {
       tags: [],
       title: { en: 'Backing track in Gm', el: 'Backing track σε Gm' },
       description: {
-        en: 'Two chords: Gm6/9 and Gm9.',
-        el: 'Δύο συγχορδίες: Gm6/9 και Gm9.',
+        en: 'Two chords: Gm9 and Gm6/9.',
+        el: 'Δύο συγχορδίες: Gm9 και Gm6/9.',
       },
       src: `${trackRoot}/audio/backing.mp3`,
       notes: {
         kind: 'chords',
         chords: [
           {
-            name: 'Gm6/9',
-            shape: 'E  |-1-\nA# |-0-\nG  |-0-\nD  |-0-\nA  |-0-\nE  |-3-',
+            name: 'Gm9',
+            shape: 'E  |-1-\nB  |-3-\nG  |-3-\nD  |-0-\nA  |-0-\nE  |-3-',
           },
           {
-            name: 'Gm9',
-            shape: 'E  |-0-\nA# |-0-\nG  |-0-\nD  |-0-\nA  |-0-\nE  |-3-',
+            name: 'Gm6/9',
+            shape: 'E  |-0-\nB  |-3-\nG  |-3-\nD  |-0-\nA  |-0-\nE  |-3-',
           },
         ],
       },

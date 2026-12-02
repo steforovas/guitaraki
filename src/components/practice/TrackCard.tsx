@@ -3,7 +3,7 @@ import type { Track } from '../../data/project'
 import { pick } from '../../i18n/messages'
 import { tagLabel } from '../../i18n/labels'
 import { useLocale } from '../../i18n/locale'
-import { emphasizeASharp, formatTime, parseTime } from '../../lib/format'
+import { formatTime, parseTime } from '../../lib/format'
 import { PauseIcon, PlayIcon } from '../icons'
 import { Score } from './Score'
 
@@ -143,7 +143,7 @@ export function TrackCard({
                 {t.tuning}
               </span>
               <span className={`mt-0.5 block font-mono text-sm tracking-wide ${featured ? 'text-paper' : 'text-ink'}`}>
-                {emphasizeASharp(track.tuning)}
+                {track.tuning}
               </span>
               <span className={`mt-1 block text-xs ${featured ? 'text-paper/45' : 'text-ink/45'}`}>
                 #{tagLabel(t, track.alternateTuning ? 'alternate' : 'standard')}
@@ -199,7 +199,7 @@ export function TrackCard({
                   <pre
                     className={`font-mono text-[13px] leading-relaxed ${featured ? 'text-paper/90' : 'text-ink'}`}
                   >
-                    {emphasizeASharp(chord.shape)}
+                    {chord.shape}
                   </pre>
                 </div>
               ))}
