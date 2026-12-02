@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Project, Track } from '../../data/project'
-import { pick } from '../../i18n/messages'
+import { pick, type LocalizedString } from '../../i18n/messages'
 import { useLocale } from '../../i18n/locale'
 import { BackIcon } from '../icons'
 import { TrackCard } from './TrackCard'
 
 type SongDetailProps = {
   project: Project
+  description: LocalizedString
   onBack: () => void
 }
 
-export function SongDetail({ project, onBack }: SongDetailProps) {
+export function SongDetail({ project, description, onBack }: SongDetailProps) {
   const { locale, t } = useLocale()
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const backing = project.tracks.find((track) => track.role === 'backing')
@@ -155,7 +156,7 @@ export function SongDetail({ project, onBack }: SongDetailProps) {
         <h1 className="font-display text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl">
           {pick(locale, project.title)}
         </h1>
-        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink/65">{pick(locale, project.description)}</p>
+        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink/65">{pick(locale, description)}</p>
       </header>
 
       {backing && (

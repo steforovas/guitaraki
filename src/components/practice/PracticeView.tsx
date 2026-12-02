@@ -14,7 +14,11 @@ export function PracticeView() {
     <div>
       {selected?.project ? (
         <div className="animate-fade-in">
-          <SongDetail project={selected.project} onBack={() => setSelectedId(null)} />
+          <SongDetail
+            project={selected.project}
+            description={selected.longDescription}
+            onBack={() => setSelectedId(null)}
+          />
         </div>
       ) : (
         <div className="animate-fade-in">
