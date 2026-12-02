@@ -30,7 +30,10 @@ export function Score({ file, audio, featured }: { file: string; audio: string |
         stretchForce: 1.8,
         justifyLastSystem: true,
         barsPerRow: 8,
-        padding: [35, 0],
+        // room under the tab so rhythm beams and the lowest staff line are not clipped
+        padding: [35, 0, 35, 8],
+        lastNotationStaffPaddingBottom: 14,
+        lastSystemPaddingBottom: 16,
       },
       player: {
         playerMode: audio ? alphaTab.PlayerMode.EnabledBackingTrack : alphaTab.PlayerMode.Disabled,
