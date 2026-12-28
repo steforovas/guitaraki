@@ -265,6 +265,24 @@ export async function saveCreateProject({
   return { id }
 }
 
+export async function deleteCreateProject(projectId: string) {
+  if (!supabase) throw new Error('unavailable')
+
+  const { data: tracks, error: tracksError } = await supabase
+    .from('create_tracks')
+    .select('storage_path')
+    .eq('project_id', projectId)
+  if (tracksError) throw tracksError
+
+  const { error: projectError } = await supabase.from('create_projects').delete().eq('id', projectId)
+  if (projectError) throw projectError
+
+  const paths = ((tracks ?? []) as { storage_path: string }[]).map((row) => row.storage_path)
+  if (paths.length === 0) return
+
+  await supabase.storage.from(BUCKET).remove(paths)
+}
+
 export async function saveCreateNames({
   projectId,
   title,

@@ -87,11 +87,14 @@ export function PracticeView() {
             </ul>
           </section>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
-            {songs.map((song) => (
-              <SongCard key={`${song.id}-${locale}`} song={song} onSelect={(next: Song) => setSelectedId(next.id)} />
-            ))}
-          </div>
+          <section>
+            <h2 className="mb-3 text-xs font-medium tracking-[0.18em] text-clay uppercase">{t.readySongs}</h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+              {songs.map((song) => (
+                <SongCard key={`${song.id}-${locale}`} song={song} onSelect={(next: Song) => setSelectedId(next.id)} />
+              ))}
+            </div>
+          </section>
         </div>
       )}
     </div>

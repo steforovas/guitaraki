@@ -180,6 +180,16 @@ export function ExportIcon() {
   )
 }
 
+export function MoreIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+      <circle cx="3.2" cy="7" r="1.15" fill="currentColor" />
+      <circle cx="7" cy="7" r="1.15" fill="currentColor" />
+      <circle cx="10.8" cy="7" r="1.15" fill="currentColor" />
+    </svg>
+  )
+}
+
 export function BackIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">

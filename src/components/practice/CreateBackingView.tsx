@@ -5,6 +5,7 @@ import { useLocale } from '../../i18n/locale'
 import { rememberReturnPath } from '../../lib/authReturn'
 import {
   clearCreateStash,
+  deleteCreateProject,
   loadCreateProject,
   readCreateStash,
   saveCreateNames,
@@ -12,6 +13,7 @@ import {
   stashCreateSession,
   stashFromTracks,
 } from '../../lib/createProjects'
+import { DeleteProjectDialog, ProjectMenu } from './ProjectMenu'
 import { formatTime } from '../../lib/format'
 import {
   clampSelection,
@@ -155,6 +157,9 @@ export function CreateBackingView() {
   const [titleOpen, setTitleOpen] = useState(false)
   const [titleDraft, setTitleDraft] = useState('')
   const [loadingProject, setLoadingProject] = useState(Boolean(routeProjectId))
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -1108,6 +1113,22 @@ export function CreateBackingView() {
     void autosaveNames(next, tracksRef.current)
   }
 
+  async function confirmDeleteProject() {
+    if (!projectId || deleting) return
+    stopAllPlayback()
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      await deleteCreateProject(projectId)
+      skipBlockRef.current = true
+      setDeleteOpen(false)
+      navigate('/practice')
+    } catch {
+      setDeleteError(t.deleteFailed)
+      setDeleting(false)
+    }
+  }
+
   function clampMixTime(nextTracks: SessionTrack[]) {
     const timeline = Math.max(...nextTracks.map((track) => track.duration), 0)
     if (mixTimeRef.current <= timeline) return
@@ -1309,7 +1330,7 @@ export function CreateBackingView() {
             value={projectTitle ?? t.createYourOwn}
             draftValue={projectTitle ?? ''}
             label={t.renameProject}
-            disabled={saving}
+            disabled={saving || deleting}
             className="w-full cursor-text bg-transparent text-left font-display text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl"
             inputClassName="w-full bg-transparent font-display text-3xl leading-none font-semibold tracking-tight text-ink outline-none sm:text-4xl"
             onCommit={renameProject}
@@ -1535,16 +1556,32 @@ export function CreateBackingView() {
             <button
               type="button"
               onClick={() => void onSave()}
-              disabled={saving || loadingProject || phase === 'recording' || phase === 'decoding' || tracks.length === 0}
+              disabled={saving || deleting || loadingProject || phase === 'recording' || phase === 'decoding' || tracks.length === 0}
               className="ml-1 inline-flex items-center gap-2 rounded-full border border-line bg-sand px-3 py-1.5 text-sm text-ink transition-colors hover:border-ink/30 disabled:opacity-40"
             >
               {saving && <span className="size-3.5 animate-spin rounded-full border-2 border-line border-t-ink" aria-hidden="true" />}
               {saving ? t.savingProject : t.saveProject}
             </button>
+            {projectId && (
+              <ProjectMenu
+                label={t.projectMenu}
+                deleteLabel={t.deleteProject}
+                disabled={saving || deleting}
+                onDelete={() => {
+                  setDeleteError(null)
+                  setDeleteOpen(true)
+                }}
+              />
+            )}
           </div>
           {saveError && (
             <p className="mt-2 text-sm text-clay" role="alert">
               {saveError}
+            </p>
+          )}
+          {deleteError && (
+            <p className="mt-2 text-sm text-clay" role="alert">
+              {deleteError}
             </p>
           )}
           <div className="flex flex-col">
@@ -1722,6 +1759,21 @@ export function CreateBackingView() {
             setTitleOpen(false)
             void persistSession(next)
           }}
+        />
+      )}
+
+      {deleteOpen && (
+        <DeleteProjectDialog
+          title={t.deleteProjectTitle}
+          body={t.deleteProjectBody}
+          cancelLabel={t.saveCancel}
+          deleteLabel={deleting ? t.deletingProject : t.deleteProject}
+          deleting={deleting}
+          onCancel={() => {
+            if (deleting) return
+            setDeleteOpen(false)
+          }}
+          onDelete={() => void confirmDeleteProject()}
         />
       )}
     </div>
