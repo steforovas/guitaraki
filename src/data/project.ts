@@ -28,15 +28,15 @@ export type Project = {
   tracks: Track[]
 }
 
-const trackRoot = '/tracks/shine-on-you-crazy-rock'
+const trackRoot = '/tracks/backing-track-in-gm'
 
 // media files live in public/tracks. paths stay relative to the site root.
 export const project: Project = {
-  id: 'shine-on-you-crazy-rock',
-  title: { en: 'Shine on you crazy rock', el: 'Shine on you crazy rock' },
+  id: 'backing-track-in-gm',
+  title: { en: 'Backing track in Gm', el: 'Backing track σε Gm' },
   description: {
-    en: 'A Pink Floyd-style piece for practicing the G minor (Gm) pentatonic. It includes riffs and a rhythmic backing track.',
-    el: 'Κομμάτι σε ύφος Pink Floyd για εξάσκηση στη Σολ μινόρε (Gm) πεντατονική. Περιλαμβάνει riffs και ρυθμικό backing track.',
+    en: 'A piece for practicing the G minor (Gm) pentatonic. It includes riffs and a rhythmic backing track.',
+    el: 'Κομμάτι για εξάσκηση στη Σολ μινόρε (Gm) πεντατονική. Περιλαμβάνει riffs και ρυθμικό backing track.',
   },
   scorePdf: `${trackRoot}/score/all.pdf`,
   tracks: [

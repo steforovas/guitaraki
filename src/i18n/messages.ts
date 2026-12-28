@@ -14,14 +14,14 @@ export const messages = {
     subjects: 'Subjects',
     subjectsNav: 'Subjects',
 
-    songs: 'Songs',
+    songs: 'Backing tracks',
     searchLabel: 'Search songs and tags',
     searchPlaceholder: 'Search songs or tags',
     clear: 'Clear',
     noSongs: 'No songs match these filters.',
     soon: 'Soon',
 
-    allSongs: 'All songs',
+    allSongs: 'All backing tracks',
     riffs: 'Riffs',
 
     tuning: 'Tuning',
@@ -69,14 +69,14 @@ export const messages = {
     subjects: 'Θέματα',
     subjectsNav: 'Θέματα',
 
-    songs: 'Κομμάτια',
+    songs: 'Backing tracks',
     searchLabel: 'Αναζήτηση κομματιών και ετικετών',
     searchPlaceholder: 'Αναζήτηση κομματιών ή ετικετών',
     clear: 'Καθαρισμός',
     noSongs: 'Κανένα κομμάτι δεν ταιριάζει με αυτά τα φίλτρα.',
     soon: 'Σύντομα',
 
-    allSongs: 'Όλα τα κομμάτια',
+    allSongs: 'Όλα τα backing tracks',
     riffs: 'Riff',
 
     tuning: 'Κούρδισμα',

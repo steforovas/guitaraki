@@ -3,17 +3,17 @@ import type { Project, Track } from '../../data/project'
 import { pick, type LocalizedString } from '../../i18n/messages'
 import { useLocale } from '../../i18n/locale'
 import { BackIcon } from '../icons'
+import { KeyCover } from './KeyCover'
 import { TrackCard } from './TrackCard'
 
 type SongDetailProps = {
   project: Project
   description: LocalizedString
-  image: string
   songKey: string
   onBack: () => void
 }
 
-export function SongDetail({ project, description, image, songKey, onBack }: SongDetailProps) {
+export function SongDetail({ project, description, songKey, onBack }: SongDetailProps) {
   const { locale, t } = useLocale()
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const backing = project.tracks.find((track) => track.role === 'backing')
@@ -156,7 +156,7 @@ export function SongDetail({ project, description, image, songKey, onBack }: Son
 
       <header className="mb-8">
         <div className="flex items-center gap-3">
-          <img src={image} alt="" className="size-14 shrink-0 rounded-md object-cover" />
+          <KeyCover songKey={songKey} size="detail" />
           <h1 className="font-display text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl">
             {pick(locale, project.title)}
           </h1>

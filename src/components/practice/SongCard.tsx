@@ -2,6 +2,7 @@ import type { Song } from '../../data/songs'
 import { pick } from '../../i18n/messages'
 import { tagLabel } from '../../i18n/labels'
 import { useLocale } from '../../i18n/locale'
+import { KeyCover } from './KeyCover'
 
 type SongCardProps = {
   song: Song
@@ -28,7 +29,7 @@ export function SongCard({ song, onSelect }: SongCardProps) {
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <img src={song.image} alt="" className="size-12 shrink-0 rounded-md object-cover" />
+          <KeyCover songKey={song.key} size="card" />
           <h3 className="font-display text-lg leading-tight font-semibold text-ink">{pick(locale, song.title)}</h3>
         </div>
         {!available && (
