@@ -47,6 +47,7 @@ export function CreateBackingView() {
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null)
   const [playingAll, setPlayingAll] = useState(false)
   const [mixTime, setMixTime] = useState(0)
+  const [mixCued, setMixCued] = useState(false)
 
   const peaksRef = useRef<number[]>([])
   const streamRef = useRef<MediaStream | null>(null)
@@ -65,6 +66,10 @@ export function CreateBackingView() {
   const durationRef = useRef(0)
   const playStartedAtRef = useRef(0)
   const playOffsetRef = useRef(0)
+  const playheadRef = useRef(0)
+  const mixTimeRef = useRef(0)
+  const mixCuedRef = useRef(false)
+  const mixOffsetRef = useRef(0)
   const dragRef = useRef<Handle | null>(null)
   const mountedRef = useRef(true)
   const drawRef = useRef<() => void>(() => {})
@@ -81,6 +86,18 @@ export function CreateBackingView() {
   useEffect(() => {
     tracksRef.current = tracks
   }, [tracks])
+
+  useEffect(() => {
+    playheadRef.current = playhead
+  }, [playhead])
+
+  useEffect(() => {
+    mixTimeRef.current = mixTime
+  }, [mixTime])
+
+  useEffect(() => {
+    mixCuedRef.current = mixCued
+  }, [mixCued])
 
   useEffect(() => {
     mountedRef.current = true
@@ -152,8 +169,12 @@ export function CreateBackingView() {
 
       const ctx = ctxRef.current
       if (ctx) {
-        const next = Math.max(0, ctx.currentTime - playStartedAtRef.current)
-        setMixTime(Math.min(next, mixDurationRef.current))
+        const next = Math.min(
+          mixOffsetRef.current + Math.max(0, ctx.currentTime - playStartedAtRef.current),
+          mixDurationRef.current,
+        )
+        mixTimeRef.current = next
+        setMixTime(next)
       }
 
       rafRef.current = requestAnimationFrame(tick)
@@ -184,13 +205,23 @@ export function CreateBackingView() {
     setPlaying(false)
   }
 
-  function stopTrackPlayback() {
+  function stopTrackPlayback(resetPlayhead = true) {
     stopSources(trackSourcesRef.current)
     trackSourcesRef.current = []
     playAllRemainingRef.current = 0
     setPlayingTrackId(null)
     setPlayingAll(false)
+    if (!resetPlayhead) return
+    mixOffsetRef.current = 0
+    mixTimeRef.current = 0
+    mixCuedRef.current = false
     setMixTime(0)
+    setMixCued(false)
+  }
+
+  function pauseTrackPlayback() {
+    stopLiveLoop()
+    stopTrackPlayback(false)
   }
 
   function stopAllPlayback() {
@@ -208,7 +239,7 @@ export function CreateBackingView() {
     drawWaveform(canvas, livePeaks, {
       startRatio: review ? startRef.current / durationRef.current : 0,
       endRatio: review ? endRef.current / durationRef.current : 1,
-      playheadRatio: review && playing ? playhead / durationRef.current : null,
+      playheadRatio: review ? playhead / durationRef.current : null,
       dimOutside: review,
       contentRatio: 1,
     })
@@ -221,12 +252,15 @@ export function CreateBackingView() {
     const next = playOffsetRef.current + (ctx.currentTime - playStartedAtRef.current)
     if (next >= endRef.current) {
       setPlayhead(endRef.current)
+      playheadRef.current = endRef.current
       stopPreview()
       setPlayhead(startRef.current)
+      playheadRef.current = startRef.current
       stopLiveLoop()
       return
     }
 
+    playheadRef.current = next
     setPlayhead(next)
     rafRef.current = requestAnimationFrame(tickPlay)
   }
@@ -240,6 +274,7 @@ export function CreateBackingView() {
     setEnd(0)
     setElapsed(0)
     setPlayhead(0)
+    playheadRef.current = 0
     setPhase('idle')
   }
 
@@ -278,6 +313,7 @@ export function CreateBackingView() {
       setEnd(0)
       setElapsed(0)
       setPlayhead(0)
+      playheadRef.current = 0
 
       recorder.ondataavailable = (event) => {
         if (event.data.size === 0) return
@@ -334,6 +370,7 @@ export function CreateBackingView() {
       setStart(0)
       setEnd(buffer.duration)
       setPlayhead(0)
+      playheadRef.current = 0
       setElapsed(buffer.duration)
       setPhase('review')
     } catch {
@@ -343,14 +380,7 @@ export function CreateBackingView() {
     }
   }
 
-  async function togglePlay() {
-    if (phase !== 'review') return
-    if (playing) {
-      stopLiveLoop()
-      stopPreview()
-      return
-    }
-
+  async function startPreview(offset: number) {
     const buffer = bufferRef.current
     if (!buffer) return
 
@@ -367,18 +397,44 @@ export function CreateBackingView() {
       sourceRef.current = null
       setPlaying(false)
       setPlayhead(startRef.current)
+      playheadRef.current = startRef.current
       stopLiveLoop()
     }
 
-    const offset = startRef.current
-    const length = Math.max(0.01, endRef.current - startRef.current)
+    const length = Math.max(0.01, endRef.current - offset)
     source.start(0, offset, length)
     sourceRef.current = source
     playOffsetRef.current = offset
     playStartedAtRef.current = ctx.currentTime
+    playheadRef.current = offset
     setPlayhead(offset)
     setPlaying(true)
     rafRef.current = requestAnimationFrame(tickPlay)
+  }
+
+  async function togglePlay() {
+    if (phase !== 'review') return
+    if (playing) {
+      stopLiveLoop()
+      stopPreview()
+      return
+    }
+
+    let offset = playheadRef.current
+    if (offset < startRef.current || offset >= endRef.current - 0.01) offset = startRef.current
+    await startPreview(offset)
+  }
+
+  async function seekReview(time: number) {
+    if (phase !== 'review' || durationRef.current <= 0) return
+
+    const next = Math.min(endRef.current, Math.max(startRef.current, time))
+    playheadRef.current = next
+    setPlayhead(next)
+    if (!sourceRef.current) return
+
+    stopLiveLoop()
+    await startPreview(next)
   }
 
   function discardTake() {
@@ -403,57 +459,142 @@ export function CreateBackingView() {
     resetTake()
   }
 
-  async function toggleTrackPlay(track: SessionTrack) {
-    if (playingTrackId === track.id) {
-      stopTrackPlayback()
-      return
-    }
+  function cueOffset(duration: number) {
+    if (!mixCuedRef.current) return 0
+    const time = mixTimeRef.current
+    if (time <= 0 || time >= duration - 0.01) return 0
+    return time
+  }
 
+  function clearMixCue() {
+    mixOffsetRef.current = 0
+    mixTimeRef.current = 0
+    mixCuedRef.current = false
+    setMixTime(0)
+    setMixCued(false)
+  }
+
+  async function startTrackPlay(track: SessionTrack, offset: number) {
     const ctx = ensureContext()
     if (ctx.state === 'suspended') await ctx.resume()
 
-    stopAllPlayback()
-    const source = playBuffer(ctx, track.buffer, () => {
-      if (!trackSourcesRef.current.includes(source)) return
-      trackSourcesRef.current = []
-      setPlayingTrackId(null)
-      setMixTime(0)
-    })
+    stopLiveLoop()
+    stopPreview()
+    stopTrackPlayback(false)
+    const source = playBuffer(
+      ctx,
+      track.buffer,
+      () => {
+        if (!trackSourcesRef.current.includes(source)) return
+        trackSourcesRef.current = []
+        setPlayingTrackId(null)
+        clearMixCue()
+      },
+      offset,
+    )
     trackSourcesRef.current = [source]
     mixDurationRef.current = track.duration
+    mixOffsetRef.current = offset
     playStartedAtRef.current = ctx.currentTime
-    setMixTime(0)
+    mixTimeRef.current = offset
+    mixCuedRef.current = true
+    setMixTime(offset)
+    setMixCued(true)
     setPlayingTrackId(track.id)
   }
 
-  async function togglePlayAll() {
-    if (playingAll) {
-      stopTrackPlayback()
-      return
-    }
-
+  async function startPlayAll(offset: number) {
     const current = tracksRef.current
     if (current.length === 0) return
 
     const ctx = ensureContext()
     if (ctx.state === 'suspended') await ctx.resume()
 
-    stopAllPlayback()
-    playAllRemainingRef.current = current.length
-    const sources = current.map((track) =>
-      playBuffer(ctx, track.buffer, () => {
-        playAllRemainingRef.current -= 1
-        if (playAllRemainingRef.current > 0) return
-        trackSourcesRef.current = []
-        setPlayingAll(false)
-        setMixTime(0)
-      }),
+    stopLiveLoop()
+    stopPreview()
+    stopTrackPlayback(false)
+
+    let startAt = offset
+    let playable = current.filter((track) => startAt < track.duration - 0.01)
+    if (playable.length === 0) {
+      startAt = 0
+      playable = current
+    }
+
+    playAllRemainingRef.current = playable.length
+    const sources = playable.map((track) =>
+      playBuffer(
+        ctx,
+        track.buffer,
+        () => {
+          playAllRemainingRef.current -= 1
+          if (playAllRemainingRef.current > 0) return
+          trackSourcesRef.current = []
+          setPlayingAll(false)
+          clearMixCue()
+        },
+        startAt,
+      ),
     )
     trackSourcesRef.current = sources
     mixDurationRef.current = Math.max(...current.map((track) => track.duration), 0)
+    mixOffsetRef.current = startAt
     playStartedAtRef.current = ctx.currentTime
-    setMixTime(0)
+    mixTimeRef.current = startAt
+    mixCuedRef.current = true
+    setMixTime(startAt)
+    setMixCued(true)
     setPlayingAll(true)
+  }
+
+  async function toggleTrackPlay(track: SessionTrack) {
+    if (playingTrackId === track.id) {
+      pauseTrackPlayback()
+      return
+    }
+
+    await startTrackPlay(track, cueOffset(track.duration))
+  }
+
+  async function togglePlayAll() {
+    if (playingAll) {
+      pauseTrackPlayback()
+      return
+    }
+
+    const current = tracksRef.current
+    if (current.length === 0) return
+
+    const timeline = Math.max(...current.map((track) => track.duration), 0)
+    await startPlayAll(cueOffset(timeline))
+  }
+
+  async function seekMix(time: number) {
+    const current = tracksRef.current
+    if (current.length === 0) return
+
+    const timeline = Math.max(...current.map((track) => track.duration), 0)
+    const next = Math.min(timeline, Math.max(0, time))
+    mixTimeRef.current = next
+    mixCuedRef.current = true
+    setMixTime(next)
+    setMixCued(true)
+
+    if (playingAll) {
+      await startPlayAll(next)
+      return
+    }
+
+    if (!playingTrackId) return
+    const track = current.find((item) => item.id === playingTrackId)
+    if (!track) return
+    if (next >= track.duration - 0.01) {
+      pauseTrackPlayback()
+      mixTimeRef.current = track.duration
+      setMixTime(track.duration)
+      return
+    }
+    await startTrackPlay(track, next)
   }
 
   function timeFromClientX(clientX: number) {
@@ -475,6 +616,16 @@ export function CreateBackingView() {
     setEnd(next.end)
     startRef.current = next.start
     endRef.current = next.end
+    const play = Math.min(next.end, Math.max(next.start, playheadRef.current))
+    playheadRef.current = play
+    setPlayhead(play)
+  }
+
+  function onWavePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (phase !== 'review' || durationRef.current <= 0) return
+    if (event.button !== 0) return
+    if ((event.target as HTMLElement).closest('button')) return
+    void seekReview(timeFromClientX(event.clientX))
   }
 
   function onHandlePointerDown(handle: Handle, event: ReactPointerEvent<HTMLButtonElement>) {
@@ -546,7 +697,17 @@ export function CreateBackingView() {
       </header>
 
       <section className="rounded-lg border border-line/70 bg-paper p-4 sm:p-5">
-        <div ref={wrapRef} className="relative h-40 overflow-visible rounded-md bg-sand sm:h-48">
+        <div
+          ref={wrapRef}
+          role={phase === 'review' ? 'slider' : undefined}
+          aria-label={phase === 'review' ? t.seekWaveform : undefined}
+          aria-valuemin={phase === 'review' ? start : undefined}
+          aria-valuemax={phase === 'review' ? end : undefined}
+          aria-valuenow={phase === 'review' ? Number(playhead.toFixed(2)) : undefined}
+          tabIndex={phase === 'review' ? 0 : undefined}
+          onPointerDown={onWavePointerDown}
+          className={`relative h-40 overflow-visible rounded-md bg-sand sm:h-48 ${phase === 'review' ? 'cursor-pointer' : ''}`}
+        >
           <canvas ref={canvasRef} className="block h-full w-full rounded-md" />
 
           {phase === 'idle' && !error && (
@@ -677,6 +838,7 @@ export function CreateBackingView() {
               const label = t.trackLabel.replace('{n}', String(index + 1))
               const active = playingTrackId === track.id
               const timelineDuration = Math.max(...tracks.map((item) => item.duration), 0.01)
+              const showPlayhead = playingAll || active || (mixCued && playingTrackId === null)
               return (
                 <li key={track.id}>
                   <article className="flex items-center gap-3 rounded-md border border-line bg-paper p-3 sm:gap-4 sm:p-4">
@@ -699,7 +861,9 @@ export function CreateBackingView() {
                         peaks={track.peaks}
                         duration={track.duration}
                         timelineDuration={timelineDuration}
-                        playheadTime={playingAll || active ? mixTime : null}
+                        playheadTime={showPlayhead ? mixTime : null}
+                        seekLabel={t.seekWaveform}
+                        onSeek={(time) => void seekMix(time)}
                       />
                     </div>
                   </article>
@@ -718,11 +882,15 @@ function TrackWaveform({
   duration,
   timelineDuration,
   playheadTime,
+  seekLabel,
+  onSeek,
 }: {
   peaks: Float32Array
   duration: number
   timelineDuration: number
   playheadTime: number | null
+  seekLabel: string
+  onSeek: (time: number) => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -749,8 +917,26 @@ function TrackWaveform({
     return () => observer.disconnect()
   }, [peaks, duration, timelineDuration, playheadTime])
 
+  function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    const wrap = wrapRef.current
+    if (!wrap || event.button !== 0 || timelineDuration <= 0) return
+    const rect = wrap.getBoundingClientRect()
+    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+    onSeek(ratio * timelineDuration)
+  }
+
   return (
-    <div ref={wrapRef} className="h-16 overflow-hidden rounded-md bg-sand">
+    <div
+      ref={wrapRef}
+      role="slider"
+      aria-label={seekLabel}
+      aria-valuemin={0}
+      aria-valuemax={timelineDuration}
+      aria-valuenow={Number((playheadTime ?? 0).toFixed(2))}
+      tabIndex={0}
+      onPointerDown={onPointerDown}
+      className="h-16 cursor-pointer overflow-hidden rounded-md bg-sand"
+    >
       <canvas ref={canvasRef} className="block h-full w-full" />
     </div>
   )
@@ -865,12 +1051,14 @@ function drawWaveform(
   ctx.stroke()
 }
 
-function playBuffer(ctx: AudioContext, buffer: AudioBuffer, onEnded: () => void) {
+function playBuffer(ctx: AudioContext, buffer: AudioBuffer, onEnded: () => void, offset = 0) {
   const source = ctx.createBufferSource()
   source.buffer = buffer
   source.connect(ctx.destination)
   source.onended = onEnded
-  source.start(0)
+  const startAt = Math.min(Math.max(0, offset), Math.max(0, buffer.duration - 0.01))
+  const length = Math.max(0.01, buffer.duration - startAt)
+  source.start(0, startAt, length)
   return source
 }
 
