@@ -195,6 +195,7 @@ export function Tuner() {
   const inTune = Boolean(reading && Math.abs(cents) <= IN_TUNE_CENTS)
   const needle = Math.max(-1, Math.min(1, cents / NEEDLE_CENTS))
   const tone = !reading ? 'text-ink/35' : inTune ? 'text-sea' : cents < 0 ? 'text-clay' : 'text-amber'
+  const idlePrompt = listening && !reading
 
   return (
     <div>
@@ -216,8 +217,13 @@ export function Tuner() {
                 {reading ? reading.note : '–'}
                 {reading && <span className="ml-1 text-lg font-medium text-ink/40">{reading.octave}</span>}
               </p>
-              <p className={`shrink-0 text-xs tracking-wide uppercase ${tone}`}>
-                {statusLabel(reading, inTune, t)}
+              <p
+                key={idlePrompt ? 'idle' : 'status'}
+                className={`shrink-0 tracking-wide ${
+                  idlePrompt ? 'animate-pop origin-right text-sm text-ink/70' : `text-xs uppercase ${tone}`
+                }`}
+              >
+                {statusLabel(reading, inTune, listening, t)}
                 {reading ? ` ${formatCents(cents)}` : ''}
               </p>
             </div>
@@ -299,9 +305,10 @@ function formatCents(cents: number) {
 function statusLabel(
   reading: PitchReading | null,
   inTune: boolean,
-  t: { inTune: string; flat: string; sharp: string },
+  listening: boolean,
+  t: { tunerIdle: string; inTune: string; flat: string; sharp: string },
 ) {
-  if (!reading) return ''
+  if (!reading) return listening ? t.tunerIdle : ''
   if (inTune) return t.inTune
   if (reading.cents < 0) return t.flat
   return t.sharp

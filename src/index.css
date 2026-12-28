@@ -18,6 +18,7 @@
   --color-a: #334868;
   --color-b: #5f4e80;
   --animate-fade-in: fade-in 200ms ease-out;
+  --animate-pop: pop 280ms ease-out;
 }
 
 @keyframes fade-in {
@@ -31,8 +32,34 @@
   }
 }
 
+@keyframes pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   @keyframes fade-in {
+    from {
+      opacity: 1;
+      transform: none;
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes pop {
     from {
       opacity: 1;
       transform: none;
