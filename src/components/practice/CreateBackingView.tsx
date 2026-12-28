@@ -7,6 +7,7 @@ import {
   clearCreateStash,
   loadCreateProject,
   readCreateStash,
+  saveCreateNames,
   saveCreateProject,
   stashCreateSession,
   stashFromTracks,
@@ -48,6 +49,7 @@ type Handle = 'start' | 'end'
 
 type SessionTrack = {
   id: string
+  name: string | null
   source: AudioBuffer
   sourcePeaks: Float32Array
   sourceDuration: number
@@ -71,13 +73,23 @@ const ANALYSER_SIZE = 2048
 const GUIDE_BPM = 80
 const GUIDE_BEATS = 4
 
-function sessionFingerprint(tracks: SessionTrack[]) {
+function mixFingerprint(tracks: SessionTrack[]) {
   return tracks.map((track) => `${track.id}:${track.start}:${track.end}:${track.volume}:${track.muted}`).join('|')
+}
+
+function nameFingerprint(tracks: SessionTrack[]) {
+  return tracks.map((track) => `${track.id}:${track.name ?? ''}`).join('|')
+}
+
+function trackDisplayName(track: SessionTrack, index: number, fallback: string) {
+  const custom = track.name?.trim()
+  if (custom) return custom
+  return fallback.replace('{n}', String(index + 1))
 }
 
 async function sessionTracksFromAudio(
   ctx: AudioContext,
-  items: { id: string; blob: Blob; start: number; end: number; volume: number; muted: boolean }[],
+  items: { id: string; name?: string | null; blob: Blob; start: number; end: number; volume: number; muted: boolean }[],
 ) {
   const next: SessionTrack[] = []
   for (const item of items) {
@@ -87,6 +99,7 @@ async function sessionTracksFromAudio(
     const sliced = sliceBuffer(ctx, source, start, end)
     next.push({
       id: item.id,
+      name: item.name?.trim() ? item.name.trim() : null,
       source,
       sourcePeaks: peaksFromBuffer(source, WAVE_BUCKETS),
       sourceDuration: source.duration,
@@ -131,9 +144,13 @@ export function CreateBackingView() {
   const [mixCued, setMixCued] = useState(false)
   const [projectId, setProjectId] = useState<string | null>(routeProjectId ?? null)
   const [projectTitle, setProjectTitle] = useState<string | null>(null)
-  const [savedFingerprint, setSavedFingerprint] = useState('')
+  const [savedTitle, setSavedTitle] = useState<string | null>(null)
+  const [savedMixFingerprint, setSavedMixFingerprint] = useState('')
+  const [savedNameFingerprint, setSavedNameFingerprint] = useState('')
   const [saving, setSaving] = useState(false)
+  const [blockingSave, setBlockingSave] = useState(false)
   const [saveNotice, setSaveNotice] = useState<string | null>(null)
+  const [saveNoticeAt, setSaveNoticeAt] = useState(0)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [titleOpen, setTitleOpen] = useState(false)
   const [titleDraft, setTitleDraft] = useState('')
@@ -184,11 +201,15 @@ export function CreateBackingView() {
   const skipBlockRef = useRef(false)
   const loadedProjectRef = useRef<string | null>(null)
 
-  const hasUnsaved = (tracks.length > 0 && sessionFingerprint(tracks) !== savedFingerprint) || phase !== 'idle'
+  const hasUnsaved =
+    (tracks.length > 0 &&
+      (mixFingerprint(tracks) !== savedMixFingerprint || nameFingerprint(tracks) !== savedNameFingerprint)) ||
+    projectTitle !== savedTitle ||
+    phase !== 'idle'
 
   useEffect(() => {
     skipBlockRef.current = false
-  }, [location.pathname, savedFingerprint])
+  }, [location.pathname, savedMixFingerprint, savedNameFingerprint, savedTitle])
   const blocker = useBlocker(
     useCallback(
       ({ currentLocation, nextLocation }) => {
@@ -214,6 +235,12 @@ export function CreateBackingView() {
     endRef.current = end
     durationRef.current = duration
   }, [start, end, duration])
+
+  useEffect(() => {
+    if (!saveNotice) return
+    const timeout = window.setTimeout(() => setSaveNotice(null), 2500)
+    return () => window.clearTimeout(timeout)
+  }, [saveNotice, saveNoticeAt])
 
   useEffect(() => {
     tracksRef.current = tracks
@@ -253,6 +280,7 @@ export function CreateBackingView() {
           ctx,
           loaded.tracks.map((track) => ({
             id: track.id,
+            name: track.name,
             blob: track.blob,
             start: track.start,
             end: track.end,
@@ -264,8 +292,10 @@ export function CreateBackingView() {
         loadedProjectRef.current = loaded.id
         setProjectId(loaded.id)
         setProjectTitle(loaded.title)
+        setSavedTitle(loaded.title)
         setTracks(next)
-        setSavedFingerprint(sessionFingerprint(next))
+        setSavedMixFingerprint(mixFingerprint(next))
+        setSavedNameFingerprint(nameFingerprint(next))
         setLoadingProject(false)
         return
       }
@@ -278,6 +308,7 @@ export function CreateBackingView() {
         ctx,
         stash.tracks.map((track) => ({
           id: track.id,
+          name: track.name ?? null,
           blob: track.wav,
           start: track.start,
           end: track.end,
@@ -759,6 +790,7 @@ export function CreateBackingView() {
     const sliced = sliceBuffer(ctx, buffer, startRef.current, endRef.current)
     const next: SessionTrack = {
       id: crypto.randomUUID(),
+      name: null,
       source: buffer,
       sourcePeaks: peaks,
       sourceDuration: buffer.duration,
@@ -924,6 +956,7 @@ export function CreateBackingView() {
 
     stopAllPlayback()
     setSaving(true)
+    setBlockingSave(true)
     setSaveError(null)
     setSaveNotice(null)
     try {
@@ -936,8 +969,11 @@ export function CreateBackingView() {
       loadedProjectRef.current = saved.id
       setProjectId(saved.id)
       setProjectTitle(title)
-      setSavedFingerprint(sessionFingerprint(current))
+      setSavedTitle(title)
+      setSavedMixFingerprint(mixFingerprint(current))
+      setSavedNameFingerprint(nameFingerprint(current))
       setSaveNotice(t.savedProject)
+      setSaveNoticeAt(Date.now())
       await clearCreateStash()
       if (routeProjectId !== saved.id) {
         skipBlockRef.current = true
@@ -947,6 +983,7 @@ export function CreateBackingView() {
       setSaveError(t.saveFailed)
     } finally {
       setSaving(false)
+      setBlockingSave(false)
     }
   }
 
@@ -970,6 +1007,38 @@ export function CreateBackingView() {
     }
 
     await persistSession(projectTitle)
+  }
+
+  async function autosaveNames(title: string | null, nextTracks: SessionTrack[]) {
+    if (saving || loadingProject) return
+    if (nextTracks.length === 0) return
+    if (!user) return
+
+    const nextTitle = title?.trim() || projectTitle?.trim() || t.saveTitlePlaceholder
+    if (!projectId) {
+      await persistSession(nextTitle)
+      return
+    }
+
+    setSaving(true)
+    setSaveError(null)
+    setSaveNotice(null)
+    try {
+      await saveCreateNames({
+        projectId,
+        title: nextTitle,
+        tracks: nextTracks.map((track) => ({ id: track.id, name: track.name })),
+      })
+      setProjectTitle(nextTitle)
+      setSavedTitle(nextTitle)
+      setSavedNameFingerprint(nameFingerprint(nextTracks))
+      setSaveNotice(t.savedProject)
+      setSaveNoticeAt(Date.now())
+    } catch {
+      setSaveError(t.saveFailed)
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function goToStart() {
@@ -1022,12 +1091,21 @@ export function CreateBackingView() {
     await startTrackPlay(track, next)
   }
 
-  function updateTrack(id: string, patch: Partial<Pick<SessionTrack, 'volume' | 'muted'>>) {
+  function updateTrack(id: string, patch: Partial<Pick<SessionTrack, 'volume' | 'muted' | 'name'>>) {
     setTracks((current) => {
       const next = current.map((track) => (track.id === id ? { ...track, ...patch } : track))
       tracksRef.current = next
       return next
     })
+    setSaveNotice(null)
+    if (patch.name === undefined) return
+    void autosaveNames(projectTitle, tracksRef.current)
+  }
+
+  function renameProject(next: string) {
+    setProjectTitle(next)
+    setSaveNotice(null)
+    void autosaveNames(next, tracksRef.current)
   }
 
   function clampMixTime(nextTracks: SessionTrack[]) {
@@ -1206,6 +1284,13 @@ export function CreateBackingView() {
 
   return (
     <div className="animate-fade-in">
+      {saveNotice && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-24 z-40 flex justify-center px-5 md:bottom-6" role="status" aria-live="polite">
+          <p className="animate-fade-in rounded-full border border-line/70 bg-paper px-4 py-2 text-sm text-ink shadow-sm">
+            {saveNotice}
+          </p>
+        </div>
+      )}
       <Link
         to="/practice"
         className="mb-6 inline-flex items-center gap-1.5 text-sm text-ink/70 transition-colors hover:text-ink"
@@ -1220,7 +1305,15 @@ export function CreateBackingView() {
         <>
       <header className="mb-6 md:mb-8">
         <h1 className="font-display text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl">
-          {projectTitle ?? t.createYourOwn}
+          <InlineRename
+            value={projectTitle ?? t.createYourOwn}
+            draftValue={projectTitle ?? ''}
+            label={t.renameProject}
+            disabled={saving}
+            className="w-full cursor-text bg-transparent text-left font-display text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl"
+            inputClassName="w-full bg-transparent font-display text-3xl leading-none font-semibold tracking-tight text-ink outline-none sm:text-4xl"
+            onCommit={renameProject}
+          />
         </h1>
         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink/65">{t.createHint}</p>
       </header>
@@ -1449,7 +1542,6 @@ export function CreateBackingView() {
               {saving ? t.savingProject : t.saveProject}
             </button>
           </div>
-          {saveNotice && <p className="mt-2 text-sm text-ink/60">{saveNotice}</p>}
           {saveError && (
             <p className="mt-2 text-sm text-clay" role="alert">
               {saveError}
@@ -1465,7 +1557,7 @@ export function CreateBackingView() {
             />
             <ul className="flex flex-col">
               {tracks.map((track, index) => {
-                const label = t.trackLabel.replace('{n}', String(index + 1))
+                const label = trackDisplayName(track, index, t.trackLabel)
                 const active = playingTrackId === track.id
                 const editing = editingTrackId === track.id
                 const timelineDuration = Math.max(...tracks.map((item) => item.duration), 0.01)
@@ -1474,7 +1566,17 @@ export function CreateBackingView() {
                     <article className="flex items-stretch gap-3 pr-3 sm:gap-4 sm:pr-4">
                       <div className="my-1 flex w-52 shrink-0 flex-col gap-2 rounded-md bg-paper px-2 py-2 sm:w-60 sm:px-3">
                         <div className="flex items-center gap-1.5">
-                          <p className="min-w-0 flex-1 font-display text-sm leading-tight text-ink sm:text-base">{label}</p>
+                          <div className="min-w-0 flex-1">
+                            <InlineRename
+                              value={label}
+                              draftValue={label}
+                              label={`${t.renameTrack} ${label}`}
+                              disabled={saving}
+                              className="w-full min-w-0 cursor-text truncate bg-transparent text-left font-display text-sm leading-tight text-ink sm:text-base"
+                              inputClassName="w-full min-w-0 bg-transparent font-display text-sm leading-tight text-ink outline-none sm:text-base"
+                              onCommit={(next) => updateTrack(track.id, { name: next })}
+                            />
+                          </div>
                           {editing ? (
                             <div className="flex animate-pop items-center gap-1.5">
                               <button
@@ -1588,7 +1690,7 @@ export function CreateBackingView() {
         />
       )}
 
-      {saving && (
+      {blockingSave && (
         <div
           className="fixed inset-0 z-50 grid place-items-center bg-ink/25 px-5"
           role="alertdialog"
@@ -1623,6 +1725,94 @@ export function CreateBackingView() {
         />
       )}
     </div>
+  )
+}
+
+function InlineRename({
+  value,
+  draftValue,
+  label,
+  disabled,
+  className,
+  inputClassName,
+  onCommit,
+}: {
+  value: string
+  draftValue: string
+  label: string
+  disabled?: boolean
+  className: string
+  inputClassName: string
+  onCommit: (next: string) => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(draftValue)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const skipCommitRef = useRef(false)
+
+  useEffect(() => {
+    if (!editing) return
+    inputRef.current?.focus()
+    inputRef.current?.select()
+  }, [editing])
+
+  function commit() {
+    const next = draft.trim()
+    setEditing(false)
+    if (!next || next === value) return
+    onCommit(next)
+  }
+
+  function cancel() {
+    skipCommitRef.current = true
+    setDraft(draftValue)
+    setEditing(false)
+  }
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        disabled={disabled}
+        aria-label={label}
+        onClick={() => {
+          skipCommitRef.current = false
+          setDraft(draftValue)
+          setEditing(true)
+        }}
+        className={`${className} disabled:opacity-40`}
+      >
+        {value}
+      </button>
+    )
+  }
+
+  return (
+    <input
+      ref={inputRef}
+      value={draft}
+      aria-label={label}
+      disabled={disabled}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => {
+        if (skipCommitRef.current) {
+          skipCommitRef.current = false
+          return
+        }
+        commit()
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          commit()
+          return
+        }
+        if (event.key !== 'Escape') return
+        event.preventDefault()
+        cancel()
+      }}
+      className={inputClassName}
+    />
   )
 }
 

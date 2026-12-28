@@ -12,8 +12,10 @@ export function PracticeView() {
   const { user } = useAuth()
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [saved, setSaved] = useState<SavedProjectSummary[]>([])
+  const [savedReadyFor, setSavedReadyFor] = useState<string | null>(null)
 
   const selected = songs.find((song) => song.id === selectedId && song.available && song.project)
+  const loadingSaved = Boolean(user) && savedReadyFor !== user?.id
 
   useEffect(() => {
     if (!user) return
@@ -22,6 +24,7 @@ export function PracticeView() {
     void listCreateProjects().then((rows) => {
       if (cancelled) return
       setSaved(rows)
+      setSavedReadyFor(user.id)
     })
     return () => {
       cancelled = true
@@ -59,24 +62,28 @@ export function PracticeView() {
             </span>
           </Link>
 
-          {visibleSaved.length > 0 && (
-            <section className="mb-6">
+          {(loadingSaved || visibleSaved.length > 0) && (
+            <section className="mb-6" aria-busy={loadingSaved}>
               <h2 className="mb-3 text-xs font-medium tracking-[0.18em] text-clay uppercase">{t.yourSongs}</h2>
-              <ul className="flex flex-col gap-2">
-                {visibleSaved.map((project) => (
-                  <li key={project.id}>
-                    <Link
-                      to={`/practice/create/${project.id}`}
-                      className="flex items-center justify-between rounded-lg border border-line/70 bg-paper px-4 py-3.5 text-ink transition-colors hover:border-ink/20 sm:px-5"
-                    >
-                      <span className="font-display text-lg leading-tight font-semibold">{project.title}</span>
-                      <span aria-hidden="true" className="text-ink/40">
-                        →
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              {loadingSaved ? (
+                <SavedTracksSkeleton label={t.loadingSongs} />
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {visibleSaved.map((project) => (
+                    <li key={project.id}>
+                      <Link
+                        to={`/practice/create/${project.id}`}
+                        className="flex items-center justify-between rounded-lg border border-line/70 bg-paper px-4 py-3.5 text-ink transition-colors hover:border-ink/20 sm:px-5"
+                      >
+                        <span className="font-display text-lg leading-tight font-semibold">{project.title}</span>
+                        <span aria-hidden="true" className="text-ink/40">
+                          →
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           )}
 
@@ -87,6 +94,24 @@ export function PracticeView() {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function SavedTracksSkeleton({ label }: { label: string }) {
+  return (
+    <div aria-live="polite">
+      <p className="sr-only">{label}</p>
+      <ul className="flex flex-col gap-2">
+        <li className="flex items-center justify-between rounded-lg border border-line/70 bg-paper px-4 py-3.5 sm:px-5">
+          <span className="h-6 w-40 animate-skeleton rounded-md bg-line/70" />
+          <span className="h-4 w-3 animate-skeleton rounded-md bg-line/50" />
+        </li>
+        <li className="flex items-center justify-between rounded-lg border border-line/70 bg-paper px-4 py-3.5 sm:px-5">
+          <span className="h-6 w-52 animate-skeleton rounded-md bg-line/60" />
+          <span className="h-4 w-3 animate-skeleton rounded-md bg-line/50" />
+        </li>
+      </ul>
     </div>
   )
 }

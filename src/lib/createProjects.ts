@@ -14,6 +14,7 @@ export type SavedProjectSummary = {
 
 export type SessionTrackInput = {
   id: string
+  name: string | null
   source: AudioBuffer
   start: number
   end: number
@@ -23,6 +24,7 @@ export type SessionTrackInput = {
 
 export type LoadedTrack = {
   id: string
+  name: string | null
   blob: Blob
   start: number
   end: number
@@ -38,6 +40,7 @@ export type LoadedProject = {
 
 export type StashedTrack = {
   id: string
+  name: string | null
   wav: Blob
   start: number
   end: number
@@ -60,6 +63,7 @@ type ProjectRow = {
 type TrackRow = {
   id: string
   position: number
+  name?: string | null
   start_sec: number
   end_sec: number
   volume: number
@@ -116,6 +120,7 @@ export function stashFromTracks(tracks: SessionTrackInput[], projectId: string |
     title,
     tracks: tracks.map((track) => ({
       id: track.id,
+      name: track.name,
       wav: encodeWav(track.source),
       start: track.start,
       end: track.end,
@@ -152,12 +157,21 @@ export async function loadCreateProject(projectId: string): Promise<LoadedProjec
 
   if (projectError || !project) return null
 
-  const { data: tracks, error: tracksError } = await supabase
+  const namedTracks = await supabase
     .from('create_tracks')
-    .select('id, position, start_sec, end_sec, volume, muted, storage_path')
+    .select('id, position, name, start_sec, end_sec, volume, muted, storage_path')
     .eq('project_id', projectId)
     .order('position', { ascending: true })
 
+  const tracksResult = namedTracks.error
+    ? await supabase
+        .from('create_tracks')
+        .select('id, position, start_sec, end_sec, volume, muted, storage_path')
+        .eq('project_id', projectId)
+        .order('position', { ascending: true })
+    : namedTracks
+
+  const { data: tracks, error: tracksError } = tracksResult
   if (tracksError || !tracks) return null
 
   const loaded: LoadedTrack[] = []
@@ -166,6 +180,7 @@ export async function loadCreateProject(projectId: string): Promise<LoadedProjec
     if (downloadError || !blob) return null
     loaded.push({
       id: row.id,
+      name: row.name?.trim() ? row.name : null,
       blob,
       start: row.start_sec,
       end: row.end_sec,
@@ -223,6 +238,7 @@ export async function saveCreateProject({
       id: track.id,
       project_id: id,
       position,
+      name: track.name,
       start_sec: track.start,
       end_sec: track.end,
       volume: track.volume,
@@ -247,4 +263,27 @@ export async function saveCreateProject({
   }
 
   return { id }
+}
+
+export async function saveCreateNames({
+  projectId,
+  title,
+  tracks,
+}: {
+  projectId: string
+  title: string
+  tracks: { id: string; name: string | null }[]
+}) {
+  if (!supabase) throw new Error('unavailable')
+
+  const { error: projectError } = await supabase
+    .from('create_projects')
+    .update({ title, updated_at: new Date().toISOString() })
+    .eq('id', projectId)
+  if (projectError) throw projectError
+
+  for (const track of tracks) {
+    const { error: trackError } = await supabase.from('create_tracks').update({ name: track.name }).eq('id', track.id)
+    if (trackError) throw trackError
+  }
 }

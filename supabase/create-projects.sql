@@ -13,12 +13,15 @@ create table if not exists public.create_tracks (
   id uuid primary key,
   project_id uuid not null references public.create_projects (id) on delete cascade,
   position integer not null,
+  name text,
   start_sec double precision not null,
   end_sec double precision not null,
   volume real not null default 1,
   muted boolean not null default false,
   storage_path text not null
 );
+
+alter table public.create_tracks add column if not exists name text;
 
 create index if not exists create_projects_user_id_idx on public.create_projects (user_id);
 create index if not exists create_tracks_project_id_idx on public.create_tracks (project_id);
