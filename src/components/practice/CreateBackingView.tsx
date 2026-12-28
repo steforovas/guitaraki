@@ -47,7 +47,6 @@ export function CreateBackingView() {
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null)
   const [playingAll, setPlayingAll] = useState(false)
 
-  const phaseRef = useRef(phase)
   const peaksRef = useRef<number[]>([])
   const streamRef = useRef<MediaStream | null>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
@@ -70,10 +69,6 @@ export function CreateBackingView() {
   const drawRef = useRef<() => void>(() => {})
   const tracksRef = useRef(tracks)
   const playAllRemainingRef = useRef(0)
-
-  useEffect(() => {
-    phaseRef.current = phase
-  }, [phase])
 
   useEffect(() => {
     startRef.current = start
@@ -118,6 +113,33 @@ export function CreateBackingView() {
     draw()
   })
 
+  useEffect(() => {
+    if (phase !== 'recording') return
+
+    let active = true
+
+    const tick = () => {
+      if (!active) return
+
+      const analyser = analyserRef.current
+      const samples = samplesRef.current
+      if (analyser && samples) {
+        peaksRef.current.push(peakFromAnalyser(analyser, samples))
+        const ctx = ctxRef.current
+        if (ctx) setElapsed(Math.max(0, ctx.currentTime - startedAtRef.current))
+        drawRef.current()
+      }
+
+      rafRef.current = requestAnimationFrame(tick)
+    }
+
+    rafRef.current = requestAnimationFrame(tick)
+    return () => {
+      active = false
+      stopLiveLoop()
+    }
+  }, [phase])
+
   function ensureContext() {
     const ctx = ctxRef.current ?? new AudioContext()
     ctxRef.current = ctx
@@ -154,26 +176,14 @@ export function CreateBackingView() {
     const canvas = canvasRef.current
     if (!canvas) return
 
-    const livePeaks = phaseRef.current === 'recording' ? Float32Array.from(peaksRef.current) : peaks
-    const review = phaseRef.current === 'review' && durationRef.current > 0
+    const livePeaks = phase === 'recording' ? Float32Array.from(peaksRef.current) : peaks
+    const review = phase === 'review' && durationRef.current > 0
     drawWaveform(canvas, livePeaks, {
       startRatio: review ? startRef.current / durationRef.current : 0,
       endRatio: review ? endRef.current / durationRef.current : 1,
       playheadRatio: review && playing ? playhead / durationRef.current : null,
       dimOutside: review,
     })
-  }
-
-  function tickRecord() {
-    const analyser = analyserRef.current
-    const samples = samplesRef.current
-    if (!analyser || !samples || phaseRef.current !== 'recording') return
-
-    peaksRef.current.push(peakFromAnalyser(analyser, samples))
-    const ctx = ctxRef.current
-    if (ctx) setElapsed(Math.max(0, ctx.currentTime - startedAtRef.current))
-    drawRef.current()
-    rafRef.current = requestAnimationFrame(tickRecord)
   }
 
   function tickPlay() {
@@ -253,7 +263,6 @@ export function CreateBackingView() {
       recorder.start(200)
       startedAtRef.current = ctx.currentTime
       setPhase('recording')
-      rafRef.current = requestAnimationFrame(tickRecord)
     } catch (caught) {
       stopStream(streamRef.current)
       streamRef.current = null
