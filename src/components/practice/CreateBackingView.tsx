@@ -981,7 +981,7 @@ export function CreateBackingView() {
 
       {tracks.length > 0 && (
         <section className="mt-6">
-          <div className="mb-1 flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => void togglePlayAll()}
