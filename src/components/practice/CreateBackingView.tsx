@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { Link, useBeforeUnload, useBlocker } from 'react-router'
+import { Link, useBeforeUnload, useBlocker, useLocation, useNavigate, useParams } from 'react-router'
+import { useAuth } from '../../auth/AuthProvider'
 import { useLocale } from '../../i18n/locale'
+import { rememberReturnPath } from '../../lib/authReturn'
+import {
+  clearCreateStash,
+  loadCreateProject,
+  readCreateStash,
+  saveCreateProject,
+  stashCreateSession,
+  stashFromTracks,
+} from '../../lib/createProjects'
 import { formatTime } from '../../lib/format'
 import {
   clampSelection,
@@ -61,8 +71,43 @@ const ANALYSER_SIZE = 2048
 const GUIDE_BPM = 80
 const GUIDE_BEATS = 4
 
+function sessionFingerprint(tracks: SessionTrack[]) {
+  return tracks.map((track) => `${track.id}:${track.start}:${track.end}:${track.volume}:${track.muted}`).join('|')
+}
+
+async function sessionTracksFromAudio(
+  ctx: AudioContext,
+  items: { id: string; blob: Blob; start: number; end: number; volume: number; muted: boolean }[],
+) {
+  const next: SessionTrack[] = []
+  for (const item of items) {
+    const source = await decodeRecording(ctx, item.blob)
+    const start = Math.min(Math.max(0, item.start), source.duration)
+    const end = Math.min(source.duration, Math.max(start + 0.2, item.end))
+    const sliced = sliceBuffer(ctx, source, start, end)
+    next.push({
+      id: item.id,
+      source,
+      sourcePeaks: peaksFromBuffer(source, WAVE_BUCKETS),
+      sourceDuration: source.duration,
+      start,
+      end,
+      buffer: sliced,
+      peaks: peaksFromBuffer(sliced, WAVE_BUCKETS),
+      duration: sliced.duration,
+      volume: item.volume,
+      muted: item.muted,
+    })
+  }
+  return next
+}
+
 export function CreateBackingView() {
   const { t } = useLocale()
+  const { user, loading: authLoading } = useAuth()
+  const { projectId: routeProjectId } = useParams()
+  const navigate = useNavigate()
+  const location = useLocation()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
 
@@ -84,6 +129,17 @@ export function CreateBackingView() {
   const [mixLoop, setMixLoop] = useState(false)
   const [mixTime, setMixTime] = useState(0)
   const [mixCued, setMixCued] = useState(false)
+  const [projectId, setProjectId] = useState<string | null>(routeProjectId ?? null)
+  const [projectTitle, setProjectTitle] = useState<string | null>(null)
+  const [savedFingerprint, setSavedFingerprint] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [saveNotice, setSaveNotice] = useState<string | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [titleOpen, setTitleOpen] = useState(false)
+  const [titleDraft, setTitleDraft] = useState('')
+  const [loadingProject, setLoadingProject] = useState(Boolean(routeProjectId))
+
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   const peaksRef = useRef<number[]>([])
   const streamRef = useRef<MediaStream | null>(null)
@@ -125,12 +181,20 @@ export function CreateBackingView() {
   const startPlayAllRef = useRef<(offset: number) => Promise<void>>(async () => {})
   const startTrackPlayRef = useRef<(track: SessionTrack, offset: number) => Promise<void>>(async () => {})
   const leaveOpenRef = useRef(false)
+  const skipBlockRef = useRef(false)
+  const loadedProjectRef = useRef<string | null>(null)
 
-  const hasUnsaved = tracks.length > 0 || phase !== 'idle'
+  const hasUnsaved = (tracks.length > 0 && sessionFingerprint(tracks) !== savedFingerprint) || phase !== 'idle'
+
+  useEffect(() => {
+    skipBlockRef.current = false
+  }, [location.pathname, savedFingerprint])
   const blocker = useBlocker(
     useCallback(
-      ({ currentLocation, nextLocation }) =>
-        hasUnsaved && currentLocation.pathname !== nextLocation.pathname,
+      ({ currentLocation, nextLocation }) => {
+        if (skipBlockRef.current) return false
+        return hasUnsaved && currentLocation.pathname !== nextLocation.pathname
+      },
       [hasUnsaved],
     ),
   )
@@ -154,6 +218,84 @@ export function CreateBackingView() {
   useEffect(() => {
     tracksRef.current = tracks
   }, [tracks])
+
+  useEffect(() => {
+    if (authLoading) return
+
+    let cancelled = false
+
+    async function restore() {
+      if (routeProjectId) {
+        if (!user) {
+          rememberReturnPath(location.pathname)
+          skipBlockRef.current = true
+          navigate('/login', { replace: true, state: { from: location.pathname } })
+          return
+        }
+        if (loadedProjectRef.current === routeProjectId) {
+          setLoadingProject(false)
+          return
+        }
+
+        setLoadingProject(true)
+        setLoadError(null)
+        const loaded = await loadCreateProject(routeProjectId)
+        if (cancelled) return
+        if (!loaded) {
+          setLoadError(t.loadFailed)
+          setLoadingProject(false)
+          return
+        }
+
+        const ctx = ctxRef.current ?? new AudioContext()
+        ctxRef.current = ctx
+        const next = await sessionTracksFromAudio(
+          ctx,
+          loaded.tracks.map((track) => ({
+            id: track.id,
+            blob: track.blob,
+            start: track.start,
+            end: track.end,
+            volume: track.volume,
+            muted: track.muted,
+          })),
+        )
+        if (cancelled) return
+        loadedProjectRef.current = loaded.id
+        setProjectId(loaded.id)
+        setProjectTitle(loaded.title)
+        setTracks(next)
+        setSavedFingerprint(sessionFingerprint(next))
+        setLoadingProject(false)
+        return
+      }
+
+      const stash = await readCreateStash()
+      if (cancelled || !stash?.tracks.length) return
+      const ctx = ctxRef.current ?? new AudioContext()
+      ctxRef.current = ctx
+      const next = await sessionTracksFromAudio(
+        ctx,
+        stash.tracks.map((track) => ({
+          id: track.id,
+          blob: track.wav,
+          start: track.start,
+          end: track.end,
+          volume: track.volume,
+          muted: track.muted,
+        })),
+      )
+      if (cancelled) return
+      setProjectId(stash.projectId)
+      setProjectTitle(stash.title)
+      setTracks(next)
+    }
+
+    void restore()
+    return () => {
+      cancelled = true
+    }
+  }, [authLoading, routeProjectId, user, location.pathname, navigate, t.loadFailed])
 
   useEffect(() => {
     editingTrackIdRef.current = editingTrackId
@@ -775,6 +917,61 @@ export function CreateBackingView() {
     downloadBlob(encodeWav(mixed), 'guitaraki-backing.wav')
   }
 
+  async function persistSession(title: string) {
+    if (!user) return
+    const current = tracksRef.current
+    if (current.length === 0) return
+
+    stopAllPlayback()
+    setSaving(true)
+    setSaveError(null)
+    setSaveNotice(null)
+    try {
+      const saved = await saveCreateProject({
+        projectId,
+        title,
+        userId: user.id,
+        tracks: current,
+      })
+      loadedProjectRef.current = saved.id
+      setProjectId(saved.id)
+      setProjectTitle(title)
+      setSavedFingerprint(sessionFingerprint(current))
+      setSaveNotice(t.savedProject)
+      await clearCreateStash()
+      if (routeProjectId !== saved.id) {
+        skipBlockRef.current = true
+        navigate(`/practice/create/${saved.id}`, { replace: true })
+      }
+    } catch {
+      setSaveError(t.saveFailed)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function onSave() {
+    if (saving || loadingProject) return
+    if (phase === 'recording' || phase === 'decoding') return
+    if (tracksRef.current.length === 0) return
+
+    if (!user) {
+      await stashCreateSession(stashFromTracks(tracksRef.current, projectId, projectTitle))
+      rememberReturnPath(location.pathname)
+      skipBlockRef.current = true
+      navigate('/login', { state: { from: location.pathname } })
+      return
+    }
+
+    if (!projectTitle) {
+      setTitleDraft(t.saveTitlePlaceholder)
+      setTitleOpen(true)
+      return
+    }
+
+    await persistSession(projectTitle)
+  }
+
   async function goToStart() {
     if (phaseRef.current === 'recording' || phaseRef.current === 'decoding') return
     const current = tracksRef.current
@@ -1017,12 +1214,22 @@ export function CreateBackingView() {
         {t.allSongs}
       </Link>
 
+      {loadingProject ? (
+        <CreateSkeleton label={t.loadingProject} />
+      ) : (
+        <>
       <header className="mb-6 md:mb-8">
         <h1 className="font-display text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl">
-          {t.createYourOwn}
+          {projectTitle ?? t.createYourOwn}
         </h1>
         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink/65">{t.createHint}</p>
       </header>
+
+      {loadError && (
+        <p className="mb-4 text-sm text-clay" role="alert">
+          {loadError}
+        </p>
+      )}
 
       <section className="rounded-lg border border-line/70 bg-paper p-3 sm:p-4">
         <div
@@ -1196,40 +1403,58 @@ export function CreateBackingView() {
             <button
               type="button"
               onClick={() => void togglePlayAll()}
+              disabled={saving}
               aria-label={playingAll ? t.pauseAll : t.playAll}
-              className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
+              className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay disabled:opacity-40"
             >
               {playingAll ? <PauseIcon /> : <PlayIcon />}
             </button>
             <button
               type="button"
               onClick={() => void goToStart()}
+              disabled={saving}
               aria-label={t.goToStart}
-              className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30"
+              className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 disabled:opacity-40"
             >
               <SkipStartIcon />
             </button>
             <button
               type="button"
               onClick={() => setMixLoop((current) => !current)}
+              disabled={saving}
               aria-pressed={mixLoop}
               aria-label={t.loop}
               className={`grid size-9 shrink-0 place-items-center rounded-full transition-colors ${
                 mixLoop ? 'bg-ink text-paper' : 'border border-line bg-sand text-ink hover:border-ink/30'
-              }`}
+              } disabled:opacity-40`}
             >
               <LoopIcon />
             </button>
             <button
               type="button"
               onClick={() => void exportMix()}
-              disabled={tracks.every((track) => track.muted)}
+              disabled={saving || tracks.every((track) => track.muted)}
               aria-label={t.exportMix}
               className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 disabled:opacity-40"
             >
               <ExportIcon />
             </button>
+            <button
+              type="button"
+              onClick={() => void onSave()}
+              disabled={saving || loadingProject || phase === 'recording' || phase === 'decoding' || tracks.length === 0}
+              className="ml-1 inline-flex items-center gap-2 rounded-full border border-line bg-sand px-3 py-1.5 text-sm text-ink transition-colors hover:border-ink/30 disabled:opacity-40"
+            >
+              {saving && <span className="size-3.5 animate-spin rounded-full border-2 border-line border-t-ink" aria-hidden="true" />}
+              {saving ? t.savingProject : t.saveProject}
+            </button>
           </div>
+          {saveNotice && <p className="mt-2 text-sm text-ink/60">{saveNotice}</p>}
+          {saveError && (
+            <p className="mt-2 text-sm text-clay" role="alert">
+              {saveError}
+            </p>
+          )}
           <div className="flex flex-col">
             <TimelineHeader
               timelineDuration={Math.max(...tracks.map((item) => item.duration), 0.01)}
@@ -1273,8 +1498,9 @@ export function CreateBackingView() {
                             <button
                               type="button"
                               onClick={() => startTrackEdit(track)}
+                              disabled={saving}
                               aria-label={`${t.editTrack} ${label}`}
-                              className="grid size-6 shrink-0 animate-pop place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 [&_svg]:size-3"
+                              className="grid size-6 shrink-0 animate-pop place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 disabled:opacity-40 [&_svg]:size-3"
                             >
                               <EditIcon />
                             </button>
@@ -1282,8 +1508,9 @@ export function CreateBackingView() {
                           <button
                             type="button"
                             onClick={() => deleteTrack(track.id)}
+                            disabled={saving}
                             aria-label={`${t.deleteTrack} ${label}`}
-                            className="grid size-6 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 [&_svg]:size-3"
+                            className="grid size-6 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 disabled:opacity-40 [&_svg]:size-3"
                           >
                             <TrashIcon />
                           </button>
@@ -1292,17 +1519,19 @@ export function CreateBackingView() {
                           <button
                             type="button"
                             onClick={() => void toggleTrackPlay(track)}
+                            disabled={saving}
                             aria-label={active ? `${t.pauseTrack} ${label}` : `${t.playTrack} ${label}`}
-                            className="grid size-6 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay [&_svg]:size-3"
+                            className="grid size-6 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay disabled:opacity-40 [&_svg]:size-3"
                           >
                             {active ? <PauseIcon /> : <PlayIcon />}
                           </button>
                           <button
                             type="button"
                             onClick={() => updateTrack(track.id, { muted: !track.muted })}
+                            disabled={saving}
                             aria-pressed={track.muted}
                             aria-label={`${t.muteTrack} ${label}`}
-                            className={`grid size-6 shrink-0 place-items-center rounded-full transition-colors [&_svg]:size-3 ${
+                            className={`grid size-6 shrink-0 place-items-center rounded-full transition-colors disabled:opacity-40 [&_svg]:size-3 ${
                               track.muted ? 'bg-ink text-paper' : 'border border-line bg-sand text-ink hover:border-ink/30'
                             }`}
                           >
@@ -1314,9 +1543,10 @@ export function CreateBackingView() {
                             max={1}
                             step={0.01}
                             value={track.volume}
+                            disabled={saving}
                             aria-label={`${t.trackVolume} ${label}`}
                             onChange={(event) => updateTrack(track.id, { volume: event.target.valueAsNumber })}
-                            className="h-1 w-full min-w-0 flex-1 cursor-pointer accent-clay"
+                            className="h-1 w-full min-w-0 flex-1 cursor-pointer accent-clay disabled:opacity-40"
                           />
                         </div>
                       </div>
@@ -1344,6 +1574,8 @@ export function CreateBackingView() {
           </div>
         </section>
       )}
+        </>
+      )}
 
       {blocker.state === 'blocked' && (
         <LeaveWarning
@@ -1355,6 +1587,152 @@ export function CreateBackingView() {
           onLeave={() => blocker.proceed()}
         />
       )}
+
+      {saving && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-ink/25 px-5"
+          role="alertdialog"
+          aria-modal="true"
+          aria-busy="true"
+          aria-live="polite"
+          aria-labelledby="save-loading-title"
+        >
+          <div className="flex items-center gap-3 rounded-lg border border-line/70 bg-paper px-5 py-4 shadow-sm">
+            <span className="size-4 shrink-0 animate-spin rounded-full border-2 border-line border-t-ink" aria-hidden="true" />
+            <p id="save-loading-title" className="text-sm text-ink">
+              {t.savingProject}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {titleOpen && (
+        <SaveTitleDialog
+          title={t.saveTitle}
+          value={titleDraft}
+          placeholder={t.saveTitlePlaceholder}
+          cancelLabel={t.saveCancel}
+          saveLabel={t.saveProject}
+          onChange={setTitleDraft}
+          onCancel={() => setTitleOpen(false)}
+          onSave={() => {
+            const next = titleDraft.trim() || t.saveTitlePlaceholder
+            setTitleOpen(false)
+            void persistSession(next)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+function CreateSkeleton({ label }: { label: string }) {
+  return (
+    <div aria-busy="true" aria-live="polite">
+      <p className="sr-only">{label}</p>
+      <div className="mb-6 md:mb-8">
+        <div className="h-9 w-56 animate-skeleton rounded-md bg-line/80 sm:h-10 sm:w-72" />
+        <div className="mt-3 h-4 w-full max-w-xl animate-skeleton rounded-md bg-line/60" />
+      </div>
+      <div className="rounded-lg border border-line/70 bg-paper p-3 sm:p-4">
+        <div className="h-36 animate-skeleton rounded-md bg-sand sm:h-40" />
+      </div>
+      <div className="mt-6">
+        <div className="mb-4 flex items-center gap-1.5">
+          <div className="size-9 animate-skeleton rounded-full bg-line/80" />
+          <div className="size-9 animate-skeleton rounded-full bg-line/70" />
+          <div className="size-9 animate-skeleton rounded-full bg-line/70" />
+          <div className="size-9 animate-skeleton rounded-full bg-line/70" />
+          <div className="h-8 w-16 animate-skeleton rounded-full bg-line/70" />
+        </div>
+        <div className="flex flex-col gap-3">
+          <div className="flex items-stretch gap-3 sm:gap-4">
+            <div className="h-20 w-52 animate-skeleton rounded-md bg-paper sm:w-60" />
+            <div className="h-20 min-w-0 flex-1 animate-skeleton rounded-md bg-line/50" />
+          </div>
+          <div className="flex items-stretch gap-3 sm:gap-4">
+            <div className="h-20 w-52 animate-skeleton rounded-md bg-paper sm:w-60" />
+            <div className="h-20 min-w-0 flex-1 animate-skeleton rounded-md bg-line/50" />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function SaveTitleDialog({
+  title,
+  value,
+  placeholder,
+  cancelLabel,
+  saveLabel,
+  onChange,
+  onCancel,
+  onSave,
+}: {
+  title: string
+  value: string
+  placeholder: string
+  cancelLabel: string
+  saveLabel: string
+  onChange: (value: string) => void
+  onCancel: () => void
+  onSave: () => void
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    inputRef.current?.focus()
+    inputRef.current?.select()
+  }, [])
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      onCancel()
+    }
+
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onCancel])
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/25 px-5">
+      <button type="button" tabIndex={-1} aria-hidden="true" className="absolute inset-0 cursor-default" onClick={onCancel} />
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="save-title"
+        className="relative w-full max-w-sm rounded-lg border border-line/70 bg-paper p-5 shadow-sm"
+        onSubmit={(event) => {
+          event.preventDefault()
+          onSave()
+        }}
+      >
+        <h2 id="save-title" className="font-display text-xl leading-tight font-semibold text-ink">
+          {title}
+        </h2>
+        <input
+          ref={inputRef}
+          value={value}
+          placeholder={placeholder}
+          onChange={(event) => onChange(event.target.value)}
+          className="mt-4 w-full rounded-md border border-line bg-sand/60 px-3 py-2.5 text-ink outline-none transition-colors focus:border-ink/30"
+        />
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-full px-3 py-1.5 text-sm text-ink/60 transition-colors hover:text-ink"
+          >
+            {cancelLabel}
+          </button>
+          <button type="submit" className="rounded-full bg-ink px-3 py-1.5 text-sm text-paper transition-colors hover:bg-clay">
+            {saveLabel}
+          </button>
+        </div>
+      </form>
     </div>
   )
 }

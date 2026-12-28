@@ -1,0 +1,78 @@
+-- saved create sessions: full takes live in storage, trim and mix settings live in tables.
+-- run this after supabase/schema.sql.
+
+create table if not exists public.create_projects (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  title text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.create_tracks (
+  id uuid primary key,
+  project_id uuid not null references public.create_projects (id) on delete cascade,
+  position integer not null,
+  start_sec double precision not null,
+  end_sec double precision not null,
+  volume real not null default 1,
+  muted boolean not null default false,
+  storage_path text not null
+);
+
+create index if not exists create_projects_user_id_idx on public.create_projects (user_id);
+create index if not exists create_tracks_project_id_idx on public.create_tracks (project_id);
+
+alter table public.create_projects enable row level security;
+alter table public.create_tracks enable row level security;
+
+revoke all on public.create_projects from anon, authenticated;
+revoke all on public.create_tracks from anon, authenticated;
+grant select, insert, update, delete on public.create_projects to authenticated;
+grant select, insert, update, delete on public.create_tracks to authenticated;
+
+drop policy if exists "users manage own create projects" on public.create_projects;
+create policy "users manage own create projects"
+  on public.create_projects
+  for all
+  to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "users manage own create tracks" on public.create_tracks;
+create policy "users manage own create tracks"
+  on public.create_tracks
+  for all
+  to authenticated
+  using (
+    exists (
+      select 1
+      from public.create_projects p
+      where p.id = project_id and p.user_id = auth.uid()
+    )
+  )
+  with check (
+    exists (
+      select 1
+      from public.create_projects p
+      where p.id = project_id and p.user_id = auth.uid()
+    )
+  );
+
+insert into storage.buckets (id, name, public)
+values ('create-tracks', 'create-tracks', false)
+on conflict (id) do nothing;
+
+drop policy if exists "users manage own create track files" on storage.objects;
+create policy "users manage own create track files"
+  on storage.objects
+  for all
+  to authenticated
+  using (
+    bucket_id = 'create-tracks'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  )
+  with check (
+    bucket_id = 'create-tracks'
+    and (storage.foldername(name))[1] = auth.uid()::text
+  );

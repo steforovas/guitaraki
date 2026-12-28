@@ -19,6 +19,7 @@
   --color-b: #5f4e80;
   --animate-fade-in: fade-in 200ms ease-out;
   --animate-pop: pop 280ms ease-out;
+  --animate-skeleton: skeleton 1.2s ease-in-out infinite;
 }
 
 @keyframes fade-in {
@@ -47,6 +48,16 @@
   }
 }
 
+@keyframes skeleton {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   @keyframes fade-in {
     from {
@@ -67,6 +78,15 @@
     to {
       opacity: 1;
       transform: none;
+    }
+  }
+
+  @keyframes skeleton {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 1;
     }
   }
 }

@@ -1,0 +1,250 @@
+import { encodeWav } from './recorder'
+import { supabase } from './supabase'
+
+const BUCKET = 'create-tracks'
+const STASH_DB = 'guitaraki-create'
+const STASH_STORE = 'pending'
+const STASH_KEY = 'session'
+
+export type SavedProjectSummary = {
+  id: string
+  title: string
+  updatedAt: string
+}
+
+export type SessionTrackInput = {
+  id: string
+  source: AudioBuffer
+  start: number
+  end: number
+  volume: number
+  muted: boolean
+}
+
+export type LoadedTrack = {
+  id: string
+  blob: Blob
+  start: number
+  end: number
+  volume: number
+  muted: boolean
+}
+
+export type LoadedProject = {
+  id: string
+  title: string
+  tracks: LoadedTrack[]
+}
+
+export type StashedTrack = {
+  id: string
+  wav: Blob
+  start: number
+  end: number
+  volume: number
+  muted: boolean
+}
+
+export type StashedSession = {
+  projectId: string | null
+  title: string | null
+  tracks: StashedTrack[]
+}
+
+type ProjectRow = {
+  id: string
+  title: string
+  updated_at: string
+}
+
+type TrackRow = {
+  id: string
+  position: number
+  start_sec: number
+  end_sec: number
+  volume: number
+  muted: boolean
+  storage_path: string
+}
+
+function trackPath(userId: string, projectId: string, trackId: string) {
+  return `${userId}/${projectId}/${trackId}.wav`
+}
+
+function openStashDb() {
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open(STASH_DB, 1)
+    request.onupgradeneeded = () => {
+      const db = request.result
+      if (!db.objectStoreNames.contains(STASH_STORE)) db.createObjectStore(STASH_STORE)
+    }
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error ?? new Error('stash open failed'))
+  })
+}
+
+async function withStashStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>) {
+  const db = await openStashDb()
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(STASH_STORE, mode)
+      const request = run(tx.objectStore(STASH_STORE))
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error ?? new Error('stash request failed'))
+    })
+  } finally {
+    db.close()
+  }
+}
+
+export async function stashCreateSession(session: StashedSession) {
+  await withStashStore('readwrite', (store) => store.put(session, STASH_KEY))
+}
+
+export async function readCreateStash() {
+  const value = await withStashStore('readonly', (store) => store.get(STASH_KEY))
+  return (value as StashedSession | undefined) ?? null
+}
+
+export async function clearCreateStash() {
+  await withStashStore('readwrite', (store) => store.delete(STASH_KEY))
+}
+
+export function stashFromTracks(tracks: SessionTrackInput[], projectId: string | null, title: string | null): StashedSession {
+  return {
+    projectId,
+    title,
+    tracks: tracks.map((track) => ({
+      id: track.id,
+      wav: encodeWav(track.source),
+      start: track.start,
+      end: track.end,
+      volume: track.volume,
+      muted: track.muted,
+    })),
+  }
+}
+
+export async function listCreateProjects() {
+  if (!supabase) return []
+
+  const { data, error } = await supabase
+    .from('create_projects')
+    .select('id, title, updated_at')
+    .order('updated_at', { ascending: false })
+
+  if (error || !data) return []
+  return (data as ProjectRow[]).map((row) => ({
+    id: row.id,
+    title: row.title,
+    updatedAt: row.updated_at,
+  }))
+}
+
+export async function loadCreateProject(projectId: string): Promise<LoadedProject | null> {
+  if (!supabase) return null
+
+  const { data: project, error: projectError } = await supabase
+    .from('create_projects')
+    .select('id, title, updated_at')
+    .eq('id', projectId)
+    .maybeSingle()
+
+  if (projectError || !project) return null
+
+  const { data: tracks, error: tracksError } = await supabase
+    .from('create_tracks')
+    .select('id, position, start_sec, end_sec, volume, muted, storage_path')
+    .eq('project_id', projectId)
+    .order('position', { ascending: true })
+
+  if (tracksError || !tracks) return null
+
+  const loaded: LoadedTrack[] = []
+  for (const row of tracks as TrackRow[]) {
+    const { data: blob, error: downloadError } = await supabase.storage.from(BUCKET).download(row.storage_path)
+    if (downloadError || !blob) return null
+    loaded.push({
+      id: row.id,
+      blob,
+      start: row.start_sec,
+      end: row.end_sec,
+      volume: row.volume,
+      muted: row.muted,
+    })
+  }
+
+  const summary = project as ProjectRow
+  return { id: summary.id, title: summary.title, tracks: loaded }
+}
+
+export async function saveCreateProject({
+  projectId,
+  title,
+  userId,
+  tracks,
+}: {
+  projectId: string | null
+  title: string
+  userId: string
+  tracks: SessionTrackInput[]
+}) {
+  if (!supabase) throw new Error('unavailable')
+
+  const id = projectId ?? crypto.randomUUID()
+  const now = new Date().toISOString()
+
+  const { error: projectError } = await supabase.from('create_projects').upsert({
+    id,
+    user_id: userId,
+    title,
+    updated_at: now,
+  })
+  if (projectError) throw projectError
+
+  const { data: existingRows, error: existingError } = await supabase
+    .from('create_tracks')
+    .select('id, storage_path')
+    .eq('project_id', id)
+  if (existingError) throw existingError
+
+  const nextIds = new Set(tracks.map((track) => track.id))
+  const removed = ((existingRows ?? []) as { id: string; storage_path: string }[]).filter((row) => !nextIds.has(row.id))
+
+  for (const [position, track] of tracks.entries()) {
+    const storagePath = trackPath(userId, id, track.id)
+    const { error: uploadError } = await supabase.storage.from(BUCKET).upload(storagePath, encodeWav(track.source), {
+      upsert: true,
+      contentType: 'audio/wav',
+    })
+    if (uploadError) throw uploadError
+
+    const { error: trackError } = await supabase.from('create_tracks').upsert({
+      id: track.id,
+      project_id: id,
+      position,
+      start_sec: track.start,
+      end_sec: track.end,
+      volume: track.volume,
+      muted: track.muted,
+      storage_path: storagePath,
+    })
+    if (trackError) throw trackError
+  }
+
+  if (removed.length > 0) {
+    const { error: deleteRowsError } = await supabase
+      .from('create_tracks')
+      .delete()
+      .in(
+        'id',
+        removed.map((row) => row.id),
+      )
+    if (deleteRowsError) throw deleteRowsError
+
+    const { error: deleteFilesError } = await supabase.storage.from(BUCKET).remove(removed.map((row) => row.storage_path))
+    if (deleteFilesError) throw deleteFilesError
+  }
+
+  return { id }
+}

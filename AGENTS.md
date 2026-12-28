@@ -20,14 +20,15 @@ A simple way to learn music. React + Vite + TypeScript. Bilingual English / Gree
 | **Auth control** | Header control left of the language switch. Logged out: **Log in**. Logged in: rounded profile button with **Log out** in the menu. Code: `AuthControl`. |
 | **Theory** | Lessons / subjects (left list + right article on desktop). Greek: Θεωρία. |
 | **Practice** | Song grid with filters, then song detail / player. Greek: Εξάσκηση. |
-| **Create** | Practice subpage to record, trim, and stack backing-track takes. Route: `/practice/create`. Entry: **Create your own** on the Practice list. Greek: Φτιάξε το δικό σου. |
-| **Action buttons** | The Create-page mix controls above the track lanes: start (play/pause all), go to beginning, loop, and export. |
+| **Create** | Practice subpage to record, trim, and stack backing-track takes. Route: `/practice/create`. Saved sessions reopen at `/practice/create/:projectId`. Entry: **Create your own** on the Practice list. Greek: Φτιάξε το δικό σου. |
+| **Action buttons** | The Create-page mix controls above the track lanes: start (play/pause all), go to beginning, loop, export, and save. |
 | **Tools** | Main-switch tab for the tuner and metronome. Route: `/tools`. Greek: Εργαλεία. Code: `ToolsView`. |
 | **Login** | Email/password sign-in. Route: `/login`. Header entry when logged out. Greek: Σύνδεση. Code: `AuthView`. |
 | **Register** | Email/password sign-up. Route: `/register`. Greek: Εγγραφή. Code: `AuthView`. New accounts must confirm email before login. |
 | **Auth callback** | Lands the email confirmation link. Route: `/auth/callback`. Code: `AuthCallbackView`. |
 | **Subject** | A Theory lesson (`src/data/subjects.ts`), e.g. Tuning / Κούρδισμα. |
 | **Song** | A Practice catalog card (`src/data/songs.ts`) with title, description, tags. |
+| **Saved backing track** | A logged-in user's saved Create session. Listed on Practice under **Your backing tracks**. Greek: Τα δικά σου backing tracks. |
 | **Track** | An audio piece inside a song project (`src/data/project.ts`): backing or riff. |
 | **Tag** | Free-text topic id on songs/riffs (`pentatonic`, `arpeggio`). Localized for display only. |
 | **Locale** | `en` \| `el`, persisted as `guitaraki-locale`. |

@@ -30,6 +30,7 @@ function App() {
           <Route path="/theory/:subjectId/:topicId" element={<TheoryView />} />
           <Route path="/practice" element={<PracticeView />} />
           <Route path="/practice/create" element={<CreateBackingView />} />
+          <Route path="/practice/create/:projectId" element={<CreateBackingView />} />
           <Route path="/tools" element={<ToolsView />} />
           <Route path="/login" element={<AuthView mode="login" />} />
           <Route path="/register" element={<AuthView mode="register" />} />

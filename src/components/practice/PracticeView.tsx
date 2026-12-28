@@ -1,15 +1,34 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { useAuth } from '../../auth/AuthProvider'
 import { songs, type Song } from '../../data/songs'
 import { useLocale } from '../../i18n/locale'
+import { listCreateProjects, type SavedProjectSummary } from '../../lib/createProjects'
 import { SongCard } from './SongCard'
 import { SongDetail } from './SongDetail'
 
 export function PracticeView() {
   const { locale, t } = useLocale()
+  const { user } = useAuth()
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [saved, setSaved] = useState<SavedProjectSummary[]>([])
 
   const selected = songs.find((song) => song.id === selectedId && song.available && song.project)
+
+  useEffect(() => {
+    if (!user) return
+
+    let cancelled = false
+    void listCreateProjects().then((rows) => {
+      if (cancelled) return
+      setSaved(rows)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [user])
+
+  const visibleSaved = user ? saved : []
 
   return (
     <div>
@@ -39,6 +58,27 @@ export function PracticeView() {
               →
             </span>
           </Link>
+
+          {visibleSaved.length > 0 && (
+            <section className="mb-6">
+              <h2 className="mb-3 text-xs font-medium tracking-[0.18em] text-clay uppercase">{t.yourSongs}</h2>
+              <ul className="flex flex-col gap-2">
+                {visibleSaved.map((project) => (
+                  <li key={project.id}>
+                    <Link
+                      to={`/practice/create/${project.id}`}
+                      className="flex items-center justify-between rounded-lg border border-line/70 bg-paper px-4 py-3.5 text-ink transition-colors hover:border-ink/20 sm:px-5"
+                    >
+                      <span className="font-display text-lg leading-tight font-semibold">{project.title}</span>
+                      <span aria-hidden="true" className="text-ink/40">
+                        →
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
             {songs.map((song) => (

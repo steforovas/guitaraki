@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useAuth, type AuthErrorCode } from '../../auth/AuthProvider'
 import { useLocale } from '../../i18n/locale'
 import type { Messages } from '../../i18n/messages'
+import { rememberReturnPath, safeReturnPath, takeReturnPath } from '../../lib/authReturn'
 
 type AuthMode = 'login' | 'register'
 
@@ -16,10 +17,17 @@ function errorMessage(t: Messages, code: AuthErrorCode) {
   return t.authGeneric
 }
 
+function returnPathFromLocation(state: unknown, search: string) {
+  const fromState = state && typeof state === 'object' && 'from' in state ? (state as { from?: unknown }).from : undefined
+  const fromQuery = new URLSearchParams(search).get('next')
+  return safeReturnPath(fromState ?? fromQuery)
+}
+
 export function AuthView({ mode }: { mode: AuthMode }) {
   const { t } = useLocale()
   const { user, loading, configured, signIn, signUp, resendConfirmation } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<AuthErrorCode | null>(null)
@@ -29,8 +37,14 @@ export function AuthView({ mode }: { mode: AuthMode }) {
 
   const isLogin = mode === 'login'
   const formMessage = error ? errorMessage(t, error) : !configured ? t.authUnavailable : null
+  const returnTo = returnPathFromLocation(location.state, location.search)
 
-  if (!loading && user) return <Navigate to="/theory" replace />
+  useEffect(() => {
+    if (returnTo === '/theory') return
+    rememberReturnPath(returnTo)
+  }, [returnTo])
+
+  if (!loading && user) return <Navigate to={returnTo !== '/theory' ? returnTo : takeReturnPath()} replace />
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -48,7 +62,7 @@ export function AuthView({ mode }: { mode: AuthMode }) {
         setError(result.error)
         return
       }
-      navigate('/theory')
+      navigate(takeReturnPath(returnTo))
       return
     }
 
@@ -62,7 +76,7 @@ export function AuthView({ mode }: { mode: AuthMode }) {
       setPendingEmail(nextEmail)
       return
     }
-    navigate('/theory')
+    navigate(takeReturnPath(returnTo))
   }
 
   async function onResend() {
@@ -104,7 +118,11 @@ export function AuthView({ mode }: { mode: AuthMode }) {
         </div>
         <p className="mt-4 text-sm text-ink/60">
           {t.haveAccount}{' '}
-          <Link to="/login" className="text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink">
+          <Link
+            to="/login"
+            state={location.state}
+            className="text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink"
+          >
             {t.login}
           </Link>
         </p>
@@ -176,7 +194,11 @@ export function AuthView({ mode }: { mode: AuthMode }) {
 
       <p className="mt-4 text-sm text-ink/60">
         {isLogin ? t.needAccount : t.haveAccount}{' '}
-        <Link to={isLogin ? '/register' : '/login'} className="text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink">
+        <Link
+          to={isLogin ? '/register' : '/login'}
+          state={location.state}
+          className="text-ink underline decoration-ink/30 underline-offset-2 hover:decoration-ink"
+        >
           {isLogin ? t.register : t.login}
         </Link>
       </p>
