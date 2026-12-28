@@ -15,13 +15,13 @@ A simple way to learn music. React + Vite + TypeScript. Bilingual English / Gree
 
 | Term | Meaning |
 | --- | --- |
-| **Main switch** | The Theory / Practice control with a sliding underline. Desktop: header. Mobile: bottom bar. Code: `MainSwitch`. |
+| **Main switch** | The Theory / Practice / Tools control with a sliding underline. Desktop: header. Mobile: bottom bar. Code: `MainSwitch`. |
 | **Language switch** | The EN / ΕΛ control with a sliding underline, absolutely positioned on the far right of the header. Code: `LanguageSwitch`. |
 | **Theory** | Lessons / subjects (left list + right article on desktop). Greek: Θεωρία. |
 | **Practice** | Song grid with filters, then song detail / player. Greek: Εξάσκηση. |
 | **Create** | Practice subpage to record, trim, and stack backing-track takes. Route: `/practice/create`. Entry: **Create your own** on the Practice list. Greek: Φτιάξε το δικό σου. |
 | **Action buttons** | The Create-page mix controls above the track lanes: start (play/pause all), go to beginning, and loop. |
-| **Tools** | Metronome icon absolutely positioned on the right of the Practice tab, in the header and the mobile bottom bar. Opens the Tools page (metronome and tuner). Code: `ToolsIcon`, `ToolsView`. |
+| **Tools** | Main-switch tab for the tuner and metronome. Route: `/tools`. Greek: Εργαλεία. Code: `ToolsView`. |
 | **Subject** | A Theory lesson (`src/data/subjects.ts`), e.g. Tuning / Κούρδισμα. |
 | **Song** | A Practice catalog card (`src/data/songs.ts`) with title, description, tags. |
 | **Track** | An audio piece inside a song project (`src/data/project.ts`): backing or riff. |

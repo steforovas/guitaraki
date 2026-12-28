@@ -144,35 +144,35 @@ export function Tuner() {
 
   return (
     <div>
-      <section className="w-fit min-w-[18rem] rounded-md border border-line bg-paper px-3 py-2.5">
-        <div className="flex items-center gap-3">
+      <section className="flex w-full items-center rounded-md border border-line bg-paper px-5 py-4 sm:px-8 sm:py-5">
+        <div className="flex w-full items-center gap-4 sm:gap-5">
           <button
             type="button"
             onClick={toggle}
             aria-pressed={listening}
             aria-label={listening ? t.stopTuner : t.listenTuner}
-            className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
+            className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay [&_svg]:size-4"
           >
             {listening ? <StopIcon /> : <PlayIcon />}
           </button>
 
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-3">
-              <p className={`font-display text-2xl leading-none font-semibold ${tone}`}>
+              <p className={`font-display text-4xl leading-none font-semibold ${tone}`}>
                 {reading ? reading.note : '–'}
-                {reading && <span className="ml-0.5 text-sm font-medium text-ink/40">{reading.octave}</span>}
+                {reading && <span className="ml-1 text-lg font-medium text-ink/40">{reading.octave}</span>}
               </p>
-              <p className={`shrink-0 text-[11px] tracking-wide uppercase ${tone}`}>
+              <p className={`shrink-0 text-xs tracking-wide uppercase ${tone}`}>
                 {statusLabel(reading, inTune, t)}
                 {reading ? ` ${formatCents(cents)}` : ''}
               </p>
             </div>
 
-            <div className="relative mt-2 h-1.5 rounded-full bg-line" aria-hidden="true">
-              <span className="absolute top-1/2 left-1/2 h-2.5 w-px -translate-x-1/2 -translate-y-1/2 bg-ink/25" />
+            <div className="relative mt-3 h-2 rounded-full bg-line" aria-hidden="true">
+              <span className="absolute top-1/2 left-1/2 h-4 w-px -translate-x-1/2 -translate-y-1/2 bg-ink/25" />
               {reading && (
                 <span
-                  className={`absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ${
+                  className={`absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full ${
                     inTune ? 'bg-sea' : cents < 0 ? 'bg-clay' : 'bg-amber'
                   }`}
                   style={{ left: `${50 + needle * 50}%` }}

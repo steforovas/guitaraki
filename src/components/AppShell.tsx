@@ -2,7 +2,6 @@ import type { ReactNode } from 'react'
 import { Link, NavLink } from 'react-router'
 import { useLocale } from '../i18n/locale'
 import type { Locale } from '../i18n/messages'
-import { ToolsIcon } from './icons'
 
 export type Mode = 'theory' | 'practice' | 'tools'
 
@@ -89,40 +88,37 @@ function MainSwitch({ mode, className }: { mode: Mode; className?: string }) {
   const { t } = useLocale()
 
   return (
-    <div className={`relative grid grid-cols-2 ${className ?? ''}`}>
+    <div className={`relative grid grid-cols-3 ${className ?? ''}`}>
       <span
         aria-hidden="true"
-        className={`absolute bottom-0 left-0 h-0.5 w-1/2 bg-ink transition-transform duration-200 ease-out ${
-          mode === 'tools' ? 'opacity-0' : mode === 'practice' ? 'translate-x-full' : 'translate-x-0'
+        className={`absolute bottom-0 left-0 h-0.5 w-1/3 bg-ink transition-transform duration-200 ease-out ${
+          mode === 'practice' ? 'translate-x-full' : mode === 'tools' ? 'translate-x-[200%]' : 'translate-x-0'
         }`}
       />
       <NavLink
         to="/theory"
-        className={`inline-block px-3 py-2 text-base font-medium transition-colors duration-200 ${
+        className={`inline-block px-3 py-2 text-center text-base font-medium transition-colors duration-200 ${
           mode === 'theory' ? 'text-ink' : 'text-ink/45 hover:text-ink/75'
         }`}
       >
         {t.theory}
       </NavLink>
-      <div className="relative w-fit">
-        <NavLink
-          to="/practice"
-          className={`inline-block px-3 py-2 text-base font-medium transition-colors duration-200 ${
-            mode === 'practice' ? 'text-ink' : 'text-ink/45 hover:text-ink/75'
-          }`}
-        >
-          {t.practice}
-        </NavLink>
-        <NavLink
-          to="/tools"
-          aria-label={t.tools}
-          className={`absolute top-1/2 left-full -translate-y-1/2 p-1 transition-colors ${
-            mode === 'tools' ? 'text-ink' : 'text-ink/45 hover:text-ink'
-          }`}
-        >
-          <ToolsIcon />
-        </NavLink>
-      </div>
+      <NavLink
+        to="/practice"
+        className={`inline-block px-3 py-2 text-center text-base font-medium transition-colors duration-200 ${
+          mode === 'practice' ? 'text-ink' : 'text-ink/45 hover:text-ink/75'
+        }`}
+      >
+        {t.practice}
+      </NavLink>
+      <NavLink
+        to="/tools"
+        className={`inline-block px-3 py-2 text-center text-base font-medium transition-colors duration-200 ${
+          mode === 'tools' ? 'text-ink' : 'text-ink/45 hover:text-ink/75'
+        }`}
+      >
+        {t.tools}
+      </NavLink>
     </div>
   )
 }

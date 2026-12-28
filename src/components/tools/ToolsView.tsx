@@ -14,13 +14,13 @@ export function ToolsView() {
       </header>
 
       <section className="mb-8">
-        <h2 className="mb-3 text-xs font-medium tracking-[0.18em] text-clay uppercase">{t.metronome}</h2>
-        <Metronome />
+        <h2 className="mb-3 text-xs font-medium tracking-[0.18em] text-clay uppercase">{t.tuner}</h2>
+        <Tuner />
       </section>
 
       <section>
-        <h2 className="mb-3 text-xs font-medium tracking-[0.18em] text-clay uppercase">{t.tuner}</h2>
-        <Tuner />
+        <h2 className="mb-3 text-xs font-medium tracking-[0.18em] text-clay uppercase">{t.metronome}</h2>
+        <Metronome />
       </section>
     </div>
   )
