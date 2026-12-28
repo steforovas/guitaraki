@@ -143,7 +143,7 @@ export function CreateBackingView() {
   }, [phase])
 
   useEffect(() => {
-    if (!playingAll) return
+    if (!playingAll && playingTrackId === null) return
 
     let active = true
 
@@ -164,7 +164,7 @@ export function CreateBackingView() {
       active = false
       stopLiveLoop()
     }
-  }, [playingAll])
+  }, [playingAll, playingTrackId])
 
   function ensureContext() {
     const ctx = ctxRef.current ?? new AudioContext()
@@ -417,8 +417,12 @@ export function CreateBackingView() {
       if (!trackSourcesRef.current.includes(source)) return
       trackSourcesRef.current = []
       setPlayingTrackId(null)
+      setMixTime(0)
     })
     trackSourcesRef.current = [source]
+    mixDurationRef.current = track.duration
+    playStartedAtRef.current = ctx.currentTime
+    setMixTime(0)
     setPlayingTrackId(track.id)
   }
 
@@ -695,7 +699,7 @@ export function CreateBackingView() {
                         peaks={track.peaks}
                         duration={track.duration}
                         timelineDuration={timelineDuration}
-                        playheadTime={playingAll ? mixTime : null}
+                        playheadTime={playingAll || active ? mixTime : null}
                       />
                     </div>
                   </article>
