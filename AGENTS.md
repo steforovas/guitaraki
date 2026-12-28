@@ -21,7 +21,7 @@ A simple way to learn music. React + Vite + TypeScript. Bilingual English / Gree
 | **Practice** | Song grid with filters, then song detail / player. Greek: Εξάσκηση. |
 | **Create** | Practice subpage to record, trim, and stack backing-track takes. Route: `/practice/create`. Entry: **Create your own** on the Practice list. Greek: Φτιάξε το δικό σου. |
 | **Action buttons** | The Create-page mix controls above the track lanes: start (play/pause all), go to beginning, and loop. |
-| **Tools** | Metronome icon absolutely positioned on the right of the Practice tab, in the header and the mobile bottom bar. Opens the Tools page (metronome). Code: `ToolsIcon`, `ToolsView`. |
+| **Tools** | Metronome icon absolutely positioned on the right of the Practice tab, in the header and the mobile bottom bar. Opens the Tools page (metronome and tuner). Code: `ToolsIcon`, `ToolsView`. |
 | **Subject** | A Theory lesson (`src/data/subjects.ts`), e.g. Tuning / Κούρδισμα. |
 | **Song** | A Practice catalog card (`src/data/songs.ts`) with title, description, tags. |
 | **Track** | An audio piece inside a song project (`src/data/project.ts`): backing or riff. |
