@@ -10,13 +10,21 @@ import {
   peakFromAnalyser,
   peaksFromBuffer,
   pickRecorderMimeType,
+  sliceBuffer,
   stopStream,
   type RecordError,
 } from '../../lib/recorder'
-import { BackIcon, PauseIcon, PlayIcon, RecordIcon, StopIcon } from '../icons'
+import { BackIcon, CheckIcon, CloseIcon, PauseIcon, PlayIcon, RecordIcon, StopIcon } from '../icons'
 
 type Phase = 'idle' | 'recording' | 'decoding' | 'review'
 type Handle = 'start' | 'end'
+
+type SessionTrack = {
+  id: string
+  buffer: AudioBuffer
+  peaks: Float32Array
+  duration: number
+}
 
 const WAVE_BUCKETS = 640
 const ANALYSER_SIZE = 2048
@@ -35,6 +43,9 @@ export function CreateBackingView() {
   const [playing, setPlaying] = useState(false)
   const [playhead, setPlayhead] = useState(0)
   const [peaks, setPeaks] = useState<Float32Array>(() => new Float32Array(0))
+  const [tracks, setTracks] = useState<SessionTrack[]>([])
+  const [playingTrackId, setPlayingTrackId] = useState<string | null>(null)
+  const [playingAll, setPlayingAll] = useState(false)
 
   const phaseRef = useRef(phase)
   const peaksRef = useRef<number[]>([])
@@ -46,6 +57,7 @@ export function CreateBackingView() {
   const samplesRef = useRef<Float32Array<ArrayBuffer> | null>(null)
   const bufferRef = useRef<AudioBuffer | null>(null)
   const sourceRef = useRef<AudioBufferSourceNode | null>(null)
+  const trackSourcesRef = useRef<AudioBufferSourceNode[]>([])
   const rafRef = useRef<number | null>(null)
   const startedAtRef = useRef(0)
   const startRef = useRef(0)
@@ -56,6 +68,8 @@ export function CreateBackingView() {
   const dragRef = useRef<Handle | null>(null)
   const mountedRef = useRef(true)
   const drawRef = useRef<() => void>(() => {})
+  const tracksRef = useRef(tracks)
+  const playAllRemainingRef = useRef(0)
 
   useEffect(() => {
     phaseRef.current = phase
@@ -68,19 +82,18 @@ export function CreateBackingView() {
   }, [start, end, duration])
 
   useEffect(() => {
+    tracksRef.current = tracks
+  }, [tracks])
+
+  useEffect(() => {
     mountedRef.current = true
     return () => {
       mountedRef.current = false
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
-      const source = sourceRef.current
-      if (source) {
-        source.onended = null
-        try {
-          source.stop()
-        } catch {
-          // already stopped
-        }
-      }
+      stopSource(sourceRef.current)
+      sourceRef.current = null
+      stopSources(trackSourcesRef.current)
+      trackSourcesRef.current = []
       const recorder = recorderRef.current
       if (recorder && recorder.state !== 'inactive') {
         recorder.onstop = null
@@ -117,78 +130,38 @@ export function CreateBackingView() {
     rafRef.current = null
   }
 
-  function stopPlayback() {
-    const source = sourceRef.current
+  function stopPreview() {
+    stopSource(sourceRef.current)
     sourceRef.current = null
-    if (source) {
-      source.onended = null
-      try {
-        source.stop()
-      } catch {
-        // already stopped
-      }
-    }
     setPlaying(false)
+  }
+
+  function stopTrackPlayback() {
+    stopSources(trackSourcesRef.current)
+    trackSourcesRef.current = []
+    playAllRemainingRef.current = 0
+    setPlayingTrackId(null)
+    setPlayingAll(false)
+  }
+
+  function stopAllPlayback() {
+    stopLiveLoop()
+    stopPreview()
+    stopTrackPlayback()
   }
 
   function draw() {
     const canvas = canvasRef.current
     if (!canvas) return
 
-    const width = canvas.clientWidth
-    const height = canvas.clientHeight
-    if (width === 0 || height === 0) return
-
-    const dpr = window.devicePixelRatio || 1
-    canvas.width = Math.round(width * dpr)
-    canvas.height = Math.round(height * dpr)
-
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-    ctx.clearRect(0, 0, width, height)
-
     const livePeaks = phaseRef.current === 'recording' ? Float32Array.from(peaksRef.current) : peaks
-    const mid = height / 2
-    const hasWave = livePeaks.length > 0
-
-    if (!hasWave) {
-      ctx.strokeStyle = '#e4e2dc'
-      ctx.lineWidth = 1
-      ctx.beginPath()
-      ctx.moveTo(0, mid)
-      ctx.lineTo(width, mid)
-      ctx.stroke()
-      return
-    }
-
     const review = phaseRef.current === 'review' && durationRef.current > 0
-    const startX = review ? (startRef.current / durationRef.current) * width : 0
-    const endX = review ? (endRef.current / durationRef.current) * width : width
-    const barWidth = Math.max(1.2, (width / livePeaks.length) * 0.72)
-
-    for (let i = 0; i < livePeaks.length; i += 1) {
-      const x = (i / livePeaks.length) * width
-      const amp = Math.max(1.5, (livePeaks[i] ?? 0) * (height * 0.82))
-      const inside = !review || (x + barWidth >= startX && x <= endX)
-      ctx.fillStyle = inside ? '#1a1816' : 'rgba(26, 24, 22, 0.22)'
-      ctx.fillRect(x, mid - amp / 2, barWidth, amp)
-    }
-
-    if (!review) return
-
-    ctx.fillStyle = 'rgba(217, 160, 90, 0.16)'
-    ctx.fillRect(startX, 0, Math.max(0, endX - startX), height)
-
-    if (!playing) return
-    const playX = (playhead / durationRef.current) * width
-    ctx.strokeStyle = '#8f6a4f'
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.moveTo(playX, 0)
-    ctx.lineTo(playX, height)
-    ctx.stroke()
+    drawWaveform(canvas, livePeaks, {
+      startRatio: review ? startRef.current / durationRef.current : 0,
+      endRatio: review ? endRef.current / durationRef.current : 1,
+      playheadRatio: review && playing ? playhead / durationRef.current : null,
+      dimOutside: review,
+    })
   }
 
   function tickRecord() {
@@ -210,8 +183,9 @@ export function CreateBackingView() {
     const next = playOffsetRef.current + (ctx.currentTime - playStartedAtRef.current)
     if (next >= endRef.current) {
       setPlayhead(endRef.current)
-      stopPlayback()
+      stopPreview()
       setPlayhead(startRef.current)
+      stopLiveLoop()
       return
     }
 
@@ -219,10 +193,21 @@ export function CreateBackingView() {
     rafRef.current = requestAnimationFrame(tickPlay)
   }
 
+  function resetTake() {
+    bufferRef.current = null
+    peaksRef.current = []
+    setPeaks(new Float32Array(0))
+    setDuration(0)
+    setStart(0)
+    setEnd(0)
+    setElapsed(0)
+    setPlayhead(0)
+    setPhase('idle')
+  }
+
   async function startRecording() {
     setError(null)
-    stopPlayback()
-    stopLiveLoop()
+    stopAllPlayback()
 
     if (!isRecordingSupported()) {
       setError('unsupported')
@@ -325,7 +310,7 @@ export function CreateBackingView() {
     if (phase !== 'review') return
     if (playing) {
       stopLiveLoop()
-      stopPlayback()
+      stopPreview()
       return
     }
 
@@ -335,7 +320,8 @@ export function CreateBackingView() {
     const ctx = ensureContext()
     if (ctx.state === 'suspended') await ctx.resume()
 
-    stopPlayback()
+    stopTrackPlayback()
+    stopPreview()
     const source = ctx.createBufferSource()
     source.buffer = buffer
     source.connect(ctx.destination)
@@ -356,6 +342,73 @@ export function CreateBackingView() {
     setPlayhead(offset)
     setPlaying(true)
     rafRef.current = requestAnimationFrame(tickPlay)
+  }
+
+  function discardTake() {
+    stopAllPlayback()
+    resetTake()
+  }
+
+  function keepTake() {
+    const buffer = bufferRef.current
+    if (!buffer || phase !== 'review') return
+
+    stopAllPlayback()
+    const ctx = ensureContext()
+    const sliced = sliceBuffer(ctx, buffer, startRef.current, endRef.current)
+    const next: SessionTrack = {
+      id: crypto.randomUUID(),
+      buffer: sliced,
+      peaks: peaksFromBuffer(sliced, WAVE_BUCKETS),
+      duration: sliced.duration,
+    }
+    setTracks((current) => [...current, next])
+    resetTake()
+  }
+
+  async function toggleTrackPlay(track: SessionTrack) {
+    if (playingTrackId === track.id) {
+      stopTrackPlayback()
+      return
+    }
+
+    const ctx = ensureContext()
+    if (ctx.state === 'suspended') await ctx.resume()
+
+    stopAllPlayback()
+    const source = playBuffer(ctx, track.buffer, () => {
+      if (!trackSourcesRef.current.includes(source)) return
+      trackSourcesRef.current = []
+      setPlayingTrackId(null)
+    })
+    trackSourcesRef.current = [source]
+    setPlayingTrackId(track.id)
+  }
+
+  async function togglePlayAll() {
+    if (playingAll) {
+      stopTrackPlayback()
+      return
+    }
+
+    const current = tracksRef.current
+    if (current.length === 0) return
+
+    const ctx = ensureContext()
+    if (ctx.state === 'suspended') await ctx.resume()
+
+    stopAllPlayback()
+    playAllRemainingRef.current = current.length
+    const sources = current.map((track) =>
+      playBuffer(ctx, track.buffer, () => {
+        playAllRemainingRef.current -= 1
+        if (playAllRemainingRef.current > 0) return
+        trackSourcesRef.current = []
+        setPlayingAll(false)
+      }),
+    )
+    trackSourcesRef.current = sources
+    setPlayingAll(true)
   }
 
   function timeFromClientX(clientX: number) {
@@ -383,7 +436,7 @@ export function CreateBackingView() {
     if (phase !== 'review') return
     event.preventDefault()
     stopLiveLoop()
-    stopPlayback()
+    stopPreview()
     dragRef.current = handle
     event.currentTarget.setPointerCapture(event.pointerId)
   }
@@ -448,10 +501,7 @@ export function CreateBackingView() {
       </header>
 
       <section className="rounded-lg border border-line/70 bg-paper p-4 sm:p-5">
-        <div
-          ref={wrapRef}
-          className="relative h-40 overflow-visible rounded-md bg-sand sm:h-48"
-        >
+        <div ref={wrapRef} className="relative h-40 overflow-visible rounded-md bg-sand sm:h-48">
           <canvas ref={canvasRef} className="block h-full w-full rounded-md" />
 
           {phase === 'idle' && !error && (
@@ -536,13 +586,24 @@ export function CreateBackingView() {
           </div>
 
           {phase === 'review' && (
-            <button
-              type="button"
-              onClick={() => void startRecording()}
-              className="rounded-full border border-line bg-sand px-3 py-1.5 text-sm text-ink transition-colors hover:border-ink/30"
-            >
-              {t.recordAgain}
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={discardTake}
+                aria-label={t.discardTake}
+                className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30"
+              >
+                <CloseIcon />
+              </button>
+              <button
+                type="button"
+                onClick={keepTake}
+                aria-label={t.keepTake}
+                className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
+              >
+                <CheckIcon />
+              </button>
+            </div>
           )}
         </div>
 
@@ -552,6 +613,81 @@ export function CreateBackingView() {
           </p>
         )}
       </section>
+
+      {tracks.length > 0 && (
+        <section className="mt-6">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-xs font-medium tracking-[0.18em] text-clay uppercase">{t.tracks}</h2>
+            <button
+              type="button"
+              onClick={() => void togglePlayAll()}
+              className="rounded-full border border-line bg-paper px-3 py-1.5 text-sm text-ink transition-colors hover:border-ink/30"
+            >
+              {playingAll ? t.pauseAll : t.playAll}
+            </button>
+          </div>
+          <ul className="flex flex-col gap-2">
+            {tracks.map((track, index) => {
+              const label = t.trackLabel.replace('{n}', String(index + 1))
+              const active = playingTrackId === track.id
+              return (
+                <li key={track.id}>
+                  <article className="rounded-md border border-line bg-paper p-3 sm:p-4">
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => void toggleTrackPlay(track)}
+                        aria-label={active ? `${t.pauseTrack} ${label}` : `${t.playTrack} ${label}`}
+                        className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
+                      >
+                        {active ? <PauseIcon /> : <PlayIcon />}
+                      </button>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-display text-lg leading-tight text-ink">{label}</p>
+                        <p className="mt-1 text-xs text-ink/50">{formatTime(track.duration)}</p>
+                      </div>
+                    </div>
+                    <div className="mt-3">
+                      <TrackWaveform peaks={track.peaks} />
+                    </div>
+                  </article>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}
+
+function TrackWaveform({ peaks }: { peaks: Float32Array }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const wrapRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const wrap = wrapRef.current
+    if (!canvas || !wrap) return
+
+    const draw = () => {
+      drawWaveform(canvas, peaks, {
+        startRatio: 0,
+        endRatio: 1,
+        playheadRatio: null,
+        dimOutside: false,
+      })
+    }
+
+    draw()
+    const observer = new ResizeObserver(draw)
+    observer.observe(wrap)
+    return () => observer.disconnect()
+  }, [peaks])
+
+  return (
+    <div ref={wrapRef} className="h-16 overflow-hidden rounded-md bg-sand">
+      <canvas ref={canvasRef} className="block h-full w-full" />
     </div>
   )
 }
@@ -599,4 +735,89 @@ function TrimHandle({
       <span className="mb-1 size-3 rounded-full border-2 border-paper bg-clay shadow-sm" />
     </button>
   )
+}
+
+function drawWaveform(
+  canvas: HTMLCanvasElement,
+  peaks: Float32Array,
+  options: {
+    startRatio: number
+    endRatio: number
+    playheadRatio: number | null
+    dimOutside: boolean
+  },
+) {
+  const width = canvas.clientWidth
+  const height = canvas.clientHeight
+  if (width === 0 || height === 0) return
+
+  const dpr = window.devicePixelRatio || 1
+  canvas.width = Math.round(width * dpr)
+  canvas.height = Math.round(height * dpr)
+
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.clearRect(0, 0, width, height)
+
+  const mid = height / 2
+  if (peaks.length === 0) {
+    ctx.strokeStyle = '#e4e2dc'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(0, mid)
+    ctx.lineTo(width, mid)
+    ctx.stroke()
+    return
+  }
+
+  const startX = options.startRatio * width
+  const endX = options.endRatio * width
+  const barWidth = Math.max(1.2, (width / peaks.length) * 0.72)
+
+  for (let i = 0; i < peaks.length; i += 1) {
+    const x = (i / peaks.length) * width
+    const amp = Math.max(1.5, (peaks[i] ?? 0) * (height * 0.82))
+    const inside = !options.dimOutside || (x + barWidth >= startX && x <= endX)
+    ctx.fillStyle = inside ? '#1a1816' : 'rgba(26, 24, 22, 0.22)'
+    ctx.fillRect(x, mid - amp / 2, barWidth, amp)
+  }
+
+  if (options.dimOutside) {
+    ctx.fillStyle = 'rgba(217, 160, 90, 0.16)'
+    ctx.fillRect(startX, 0, Math.max(0, endX - startX), height)
+  }
+
+  if (options.playheadRatio === null) return
+  const playX = options.playheadRatio * width
+  ctx.strokeStyle = '#8f6a4f'
+  ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.moveTo(playX, 0)
+  ctx.lineTo(playX, height)
+  ctx.stroke()
+}
+
+function playBuffer(ctx: AudioContext, buffer: AudioBuffer, onEnded: () => void) {
+  const source = ctx.createBufferSource()
+  source.buffer = buffer
+  source.connect(ctx.destination)
+  source.onended = onEnded
+  source.start(0)
+  return source
+}
+
+function stopSource(source: AudioBufferSourceNode | null) {
+  if (!source) return
+  source.onended = null
+  try {
+    source.stop()
+  } catch {
+    // already stopped
+  }
+}
+
+function stopSources(sources: AudioBufferSourceNode[]) {
+  for (const source of sources) stopSource(source)
 }

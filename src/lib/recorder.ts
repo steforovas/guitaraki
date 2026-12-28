@@ -23,6 +23,20 @@ export function peakFromAnalyser(analyser: AnalyserNode, samples: Float32Array<A
   return peak
 }
 
+export function sliceBuffer(ctx: AudioContext, buffer: AudioBuffer, start: number, end: number) {
+  const rate = buffer.sampleRate
+  const from = Math.min(Math.max(0, Math.floor(start * rate)), Math.max(0, buffer.length - 1))
+  const to = Math.min(buffer.length, Math.max(from + 1, Math.ceil(end * rate)))
+  const length = to - from
+  const sliced = ctx.createBuffer(buffer.numberOfChannels, length, rate)
+
+  for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+    sliced.getChannelData(channel).set(buffer.getChannelData(channel).subarray(from, to))
+  }
+
+  return sliced
+}
+
 export function peaksFromBuffer(buffer: AudioBuffer, buckets: number) {
   const channel = buffer.getChannelData(0)
   const count = Math.max(1, buckets)
