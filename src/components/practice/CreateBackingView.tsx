@@ -98,6 +98,9 @@ export function CreateBackingView() {
   const tracksRef = useRef(tracks)
   const playAllRemainingRef = useRef(0)
   const mixDurationRef = useRef(0)
+  const phaseRef = useRef(phase)
+  const startRecordingRef = useRef<() => Promise<void>>(async () => {})
+  const stopRecordingRef = useRef<() => void>(() => {})
 
   useEffect(() => {
     startRef.current = start
@@ -120,6 +123,15 @@ export function CreateBackingView() {
   useEffect(() => {
     mixCuedRef.current = mixCued
   }, [mixCued])
+
+  useEffect(() => {
+    phaseRef.current = phase
+  }, [phase])
+
+  useEffect(() => {
+    startRecordingRef.current = startRecording
+    stopRecordingRef.current = stopRecording
+  })
 
   useEffect(() => {
     const anySolo = tracks.some((track) => track.solo)
@@ -217,6 +229,31 @@ export function CreateBackingView() {
       stopLiveLoop()
     }
   }, [playingAll, playingTrackId, mixClock])
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.code !== 'Space' && event.key !== ' ') return
+      if (event.repeat) return
+
+      const target = event.target
+      if (target instanceof HTMLElement) {
+        const tag = target.tagName
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return
+      }
+
+      if (phaseRef.current === 'idle') {
+        event.preventDefault()
+        void startRecordingRef.current()
+        return
+      }
+      if (phaseRef.current !== 'recording') return
+      event.preventDefault()
+      stopRecordingRef.current()
+    }
+
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   function ensureContext() {
     const ctx = ctxRef.current ?? new AudioContext()
@@ -760,10 +797,30 @@ export function CreateBackingView() {
         >
           <canvas ref={canvasRef} className="block h-full w-full rounded-md" />
 
-          {phase === 'idle' && !error && (
-            <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-ink/45">
-              {t.emptyWaveform}
-            </p>
+          {phase === 'idle' && (
+            <div className="absolute inset-0 grid place-items-center">
+              <button
+                type="button"
+                onClick={() => void startRecording()}
+                aria-label={t.record}
+                className="grid size-12 place-items-center rounded-full bg-clay text-paper shadow-sm transition-colors hover:bg-ink"
+              >
+                <RecordIcon />
+              </button>
+            </div>
+          )}
+
+          {phase === 'recording' && (
+            <div className="absolute inset-0 grid place-items-center">
+              <button
+                type="button"
+                onClick={stopRecording}
+                aria-label={t.stopRecord}
+                className="grid size-12 place-items-center rounded-full bg-ink text-paper shadow-sm transition-colors hover:bg-clay"
+              >
+                <StopIcon />
+              </button>
+            </div>
           )}
 
           {phase === 'decoding' && (
@@ -798,70 +855,52 @@ export function CreateBackingView() {
           )}
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          {phase === 'recording' ? (
-            <button
-              type="button"
-              onClick={stopRecording}
-              aria-label={t.stopRecord}
-              className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
-            >
-              <StopIcon />
-            </button>
-          ) : phase === 'review' ? (
-            <button
-              type="button"
-              onClick={() => void togglePlay()}
-              aria-label={playing ? t.pauseSelection : t.playSelection}
-              className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
-            >
-              {playing ? <PauseIcon /> : <PlayIcon />}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void startRecording()}
-              disabled={phase === 'decoding'}
-              aria-label={t.record}
-              className="grid size-12 shrink-0 place-items-center rounded-full bg-clay text-paper transition-colors hover:bg-ink disabled:opacity-50"
-            >
-              <RecordIcon />
-            </button>
-          )}
-
-          <div className="min-w-0 flex-1">
-            <p className="font-display text-lg leading-tight text-ink">
-              {phase === 'recording' ? t.recording : phase === 'review' ? t.trimHint : t.record}
-            </p>
-            <p className="mt-1 text-xs text-ink/50">
-              {phase === 'review'
-                ? `${formatTime(start)} – ${formatTime(end)} · ${formatTime(shownTime)}`
-                : `${formatTime(shownTime)} / ${formatTime(shownTotal)}`}
-              {phase === 'recording' ? ` · ${t.recording}` : ''}
-            </p>
-          </div>
-
-          {phase === 'review' && (
-            <div className="flex items-center gap-2">
+        {phase !== 'idle' && (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            {phase === 'review' && (
               <button
                 type="button"
-                onClick={discardTake}
-                aria-label={t.discardTake}
-                className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30"
+                onClick={() => void togglePlay()}
+                aria-label={playing ? t.pauseSelection : t.playSelection}
+                className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
               >
-                <CloseIcon />
+                {playing ? <PauseIcon /> : <PlayIcon />}
               </button>
-              <button
-                type="button"
-                onClick={keepTake}
-                aria-label={t.keepTake}
-                className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
-              >
-                <CheckIcon />
-              </button>
+            )}
+
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-lg leading-tight text-ink">
+                {phase === 'recording' ? t.recording : phase === 'review' ? t.trimHint : t.decoding}
+              </p>
+              <p className="mt-1 text-xs text-ink/50">
+                {phase === 'review'
+                  ? `${formatTime(start)} – ${formatTime(end)} · ${formatTime(shownTime)}`
+                  : `${formatTime(shownTime)} / ${formatTime(shownTotal)}`}
+              </p>
             </div>
-          )}
-        </div>
+
+            {phase === 'review' && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={discardTake}
+                  aria-label={t.discardTake}
+                  className="grid size-11 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30"
+                >
+                  <CloseIcon />
+                </button>
+                <button
+                  type="button"
+                  onClick={keepTake}
+                  aria-label={t.keepTake}
+                  className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
+                >
+                  <CheckIcon />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {error && (
           <p className="mt-4 text-sm text-clay" role="alert">
