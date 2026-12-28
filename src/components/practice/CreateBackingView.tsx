@@ -944,25 +944,13 @@ export function CreateBackingView() {
                   <li key={track.id}>
                     <article className="flex items-stretch gap-3 px-3 sm:gap-4 sm:px-4">
                       <div className="my-1 flex w-52 shrink-0 flex-col gap-2 rounded-md bg-paper px-2 py-2 sm:w-60 sm:px-3">
+                        <p className="min-w-0 font-display text-sm leading-tight text-ink sm:text-base">{label}</p>
                         <div className="flex items-center gap-2">
-                          <p className="min-w-0 flex-1 font-display text-sm leading-tight text-ink sm:text-base">{label}</p>
-                          <input
-                            type="range"
-                            min={0}
-                            max={1}
-                            step={0.01}
-                            value={track.volume}
-                            aria-label={`${t.trackVolume} ${label}`}
-                            onChange={(event) => updateTrack(track.id, { volume: event.target.valueAsNumber })}
-                            className="h-1 w-16 cursor-pointer accent-clay sm:w-20"
-                          />
-                        </div>
-                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => void toggleTrackPlay(track)}
                             aria-label={active ? `${t.pauseTrack} ${label}` : `${t.playTrack} ${label}`}
-                            className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
+                            className="grid size-6 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay [&_svg]:size-3"
                           >
                             {active ? <PauseIcon /> : <PlayIcon />}
                           </button>
@@ -971,12 +959,22 @@ export function CreateBackingView() {
                             onClick={() => updateTrack(track.id, { muted: !track.muted })}
                             aria-pressed={track.muted}
                             aria-label={`${t.muteTrack} ${label}`}
-                            className={`grid size-8 shrink-0 place-items-center rounded-full transition-colors ${
+                            className={`grid size-6 shrink-0 place-items-center rounded-full transition-colors [&_svg]:size-3 ${
                               track.muted ? 'bg-ink text-paper' : 'border border-line bg-sand text-ink hover:border-ink/30'
                             }`}
                           >
                             <MuteIcon />
                           </button>
+                          <input
+                            type="range"
+                            min={0}
+                            max={1}
+                            step={0.01}
+                            value={track.volume}
+                            aria-label={`${t.trackVolume} ${label}`}
+                            onChange={(event) => updateTrack(track.id, { volume: event.target.valueAsNumber })}
+                            className="h-1 w-full min-w-0 flex-1 cursor-pointer accent-clay"
+                          />
                         </div>
                       </div>
                       <div className="relative min-h-16 min-w-0 flex-1 self-stretch">
