@@ -429,6 +429,8 @@ export function CreateBackingView() {
       return
     }
 
+    const overdub = tracksRef.current.length > 0
+
     try {
       const ctx = ensureContext()
       if (ctx.state === 'suspended') await ctx.resume()
@@ -468,19 +470,36 @@ export function CreateBackingView() {
 
       recorder.start(200)
       startedAtRef.current = ctx.currentTime
+      phaseRef.current = 'recording'
       setPhase('recording')
     } catch (caught) {
       stopStream(streamRef.current)
       streamRef.current = null
       setError(mapRecordError(caught))
+      phaseRef.current = 'idle'
       setPhase('idle')
+      return
     }
+
+    if (!overdub) return
+    try {
+      await startPlayAll(0)
+    } catch {
+      return
+    }
+    if (phaseRef.current === 'recording') return
+    stopMixLoop()
+    stopTrackPlayback()
   }
 
   function stopRecording() {
     const recorder = recorderRef.current
     if (!recorder || recorder.state === 'inactive') return
     stopLiveLoop()
+    stopMixLoop()
+    stopPreview()
+    stopTrackPlayback()
+    phaseRef.current = 'decoding'
     setPhase('decoding')
     recorder.stop()
   }
@@ -688,11 +707,18 @@ export function CreateBackingView() {
           playAllRemainingRef.current -= 1
           if (playAllRemainingRef.current > 0) return
           haltVoices()
-          if (mixLoopRef.current) {
+          if (mixLoopRef.current && phaseRef.current !== 'recording') {
             void startPlayAllRef.current(0)
             return
           }
           setPlayingAll(false)
+          if (phaseRef.current === 'recording') {
+            mixTimeRef.current = mixDurationRef.current
+            mixCuedRef.current = true
+            setMixTime(mixDurationRef.current)
+            setMixCued(true)
+            return
+          }
           clearMixCue()
         },
         startAt,
@@ -711,6 +737,7 @@ export function CreateBackingView() {
   }
 
   async function toggleTrackPlay(track: SessionTrack) {
+    if (phaseRef.current === 'recording' || phaseRef.current === 'decoding') return
     if (playingTrackId === track.id) {
       pauseTrackPlayback()
       return
@@ -720,6 +747,7 @@ export function CreateBackingView() {
   }
 
   async function togglePlayAll() {
+    if (phaseRef.current === 'recording' || phaseRef.current === 'decoding') return
     if (playingAll) {
       pauseTrackPlayback()
       return
@@ -742,6 +770,7 @@ export function CreateBackingView() {
   }
 
   async function goToStart() {
+    if (phaseRef.current === 'recording' || phaseRef.current === 'decoding') return
     const current = tracksRef.current
     if (current.length === 0) return
 
@@ -762,6 +791,7 @@ export function CreateBackingView() {
   }
 
   async function seekMix(time: number) {
+    if (phaseRef.current === 'recording' || phaseRef.current === 'decoding') return
     const current = tracksRef.current
     if (current.length === 0) return
 
@@ -966,6 +996,9 @@ export function CreateBackingView() {
   const endRatio = duration > 0 ? end / duration : 1
   const shownTime = phase === 'recording' ? elapsed : phase === 'review' ? end - start : 0
   const shownTotal = phase === 'review' ? duration : elapsed
+  const overdubIdle = tracks.length > 0
+  const idleAction = overdubIdle ? t.playRecord : t.record
+  const idleHint = overdubIdle ? t.playRecordHint : t.spaceHint
 
   return (
     <div className="animate-fade-in">
@@ -988,7 +1021,7 @@ export function CreateBackingView() {
         <div
           ref={wrapRef}
           role={phase === 'review' ? 'slider' : phase === 'idle' || phase === 'recording' ? 'button' : undefined}
-          aria-label={phase === 'review' ? t.seekWaveform : phase === 'idle' ? t.record : phase === 'recording' ? t.stopRecord : undefined}
+          aria-label={phase === 'review' ? t.seekWaveform : phase === 'idle' ? idleAction : phase === 'recording' ? t.stopRecord : undefined}
           aria-valuemin={phase === 'review' ? start : undefined}
           aria-valuemax={phase === 'review' ? end : undefined}
           aria-valuenow={phase === 'review' ? Number(playhead.toFixed(2)) : undefined}
@@ -1012,9 +1045,16 @@ export function CreateBackingView() {
             <div className="pointer-events-none absolute inset-0 grid place-items-center">
               <div className="flex flex-col items-center gap-2">
                 <span className="grid size-12 place-items-center rounded-full bg-clay text-paper shadow-sm transition-colors group-hover:bg-ink">
-                  <RecordIcon />
+                  {overdubIdle ? (
+                    <span className="flex items-center gap-0.5">
+                      <PlayIcon />
+                      <RecordIcon />
+                    </span>
+                  ) : (
+                    <RecordIcon />
+                  )}
                 </span>
-                <span className="text-xs text-ink/50 transition-colors group-hover:text-ink/70">{t.spaceHint}</span>
+                <span className="text-xs text-ink/50 transition-colors group-hover:text-ink/70">{idleHint}</span>
               </div>
             </div>
           )}
