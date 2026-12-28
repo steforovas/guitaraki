@@ -206,9 +206,9 @@ function formatCents(cents: number) {
 function statusLabel(
   reading: PitchReading | null,
   inTune: boolean,
-  t: { tunerIdle: string; inTune: string; flat: string; sharp: string },
+  t: { inTune: string; flat: string; sharp: string },
 ) {
-  if (!reading) return t.tunerIdle
+  if (!reading) return ''
   if (inTune) return t.inTune
   if (reading.cents < 0) return t.flat
   return t.sharp
