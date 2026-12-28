@@ -119,7 +119,8 @@ export function CreateBackingView() {
   const mixRafRef = useRef<number | null>(null)
   const mixDurationRef = useRef(0)
   const phaseRef = useRef(phase)
-  const startRecordingRef = useRef<() => Promise<void>>(async () => {})
+  const overdubMutedRef = useRef(false)
+  const startRecordingRef = useRef<(monitor?: boolean) => Promise<void>>(async () => {})
   const stopRecordingRef = useRef<() => void>(() => {})
   const startPlayAllRef = useRef<(offset: number) => Promise<void>>(async () => {})
   const startTrackPlayRef = useRef<(track: SessionTrack, offset: number) => Promise<void>>(async () => {})
@@ -198,7 +199,7 @@ export function CreateBackingView() {
     for (const voice of trackVoicesRef.current) {
       const track = tracks.find((item) => item.id === voice.id)
       if (!track) continue
-      voice.gain.gain.value = trackGain(track)
+      voice.gain.gain.value = overdubMutedRef.current ? 0 : trackGain(track)
     }
   }, [tracks])
 
@@ -304,7 +305,8 @@ export function CreateBackingView() {
 
       if (phaseRef.current === 'idle') {
         event.preventDefault()
-        void startRecordingRef.current()
+        const muted = target instanceof HTMLElement && Boolean(target.closest('[data-record-muted]'))
+        void startRecordingRef.current(!muted)
         return
       }
       if (phaseRef.current !== 'recording') return
@@ -419,10 +421,11 @@ export function CreateBackingView() {
     setPhase('idle')
   }
 
-  async function startRecording() {
+  async function startRecording(monitor = true) {
     setError(null)
     cancelTrackEdit()
     stopAllPlayback()
+    overdubMutedRef.current = false
 
     if (!isRecordingSupported()) {
       setError('unsupported')
@@ -482,6 +485,7 @@ export function CreateBackingView() {
     }
 
     if (!overdub) return
+    overdubMutedRef.current = !monitor
     try {
       await startPlayAll(0)
     } catch {
@@ -499,6 +503,7 @@ export function CreateBackingView() {
     stopMixLoop()
     stopPreview()
     stopTrackPlayback()
+    overdubMutedRef.current = false
     phaseRef.current = 'decoding'
     setPhase('decoding')
     recorder.stop()
@@ -722,6 +727,7 @@ export function CreateBackingView() {
           clearMixCue()
         },
         startAt,
+        overdubMutedRef.current,
       ),
     )
     trackVoicesRef.current = voices
@@ -934,6 +940,7 @@ export function CreateBackingView() {
   function onWavePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.button !== 0) return
     if (phase === 'idle') {
+      if ((event.target as HTMLElement).closest('button')) return
       void startRecording()
       return
     }
@@ -1030,6 +1037,7 @@ export function CreateBackingView() {
           onKeyDown={(event) => {
             if (phase !== 'idle' && phase !== 'recording') return
             if (event.key !== 'Enter') return
+            if ((event.target as HTMLElement).closest('button')) return
             event.preventDefault()
             if (phase === 'idle') {
               void startRecording()
@@ -1043,18 +1051,44 @@ export function CreateBackingView() {
 
           {phase === 'idle' && (
             <div className="pointer-events-none absolute inset-0 grid place-items-center">
-              <div className="flex flex-col items-center gap-2">
-                <span className="grid size-12 place-items-center rounded-full bg-clay text-paper shadow-sm transition-colors group-hover:bg-ink">
-                  {overdubIdle ? (
-                    <span className="flex items-center gap-0.5">
-                      <PlayIcon />
+              <div className="flex items-start gap-5">
+                <div className="flex flex-col items-center gap-2">
+                  <span className="grid size-12 place-items-center rounded-full bg-clay text-paper shadow-sm transition-colors group-hover:bg-ink">
+                    {overdubIdle ? (
+                      <span className="flex items-center gap-0.5">
+                        <PlayIcon />
+                        <RecordIcon />
+                      </span>
+                    ) : (
                       <RecordIcon />
+                    )}
+                  </span>
+                  <span className="max-w-36 text-center text-xs text-ink/50 transition-colors group-hover:text-ink/70">{idleHint}</span>
+                </div>
+                {overdubIdle && (
+                  <button
+                    type="button"
+                    data-record-muted=""
+                    aria-label={t.recordMuted}
+                    onPointerDown={(event) => {
+                      event.stopPropagation()
+                      if (event.button !== 0) return
+                      void startRecording(false)
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key !== 'Enter' && event.key !== ' ') return
+                      event.preventDefault()
+                      event.stopPropagation()
+                      void startRecording(false)
+                    }}
+                    className="pointer-events-auto flex flex-col items-center gap-2"
+                  >
+                    <span className="grid size-12 place-items-center rounded-full border border-line bg-paper text-ink shadow-sm transition-colors hover:border-ink/30 hover:bg-sand">
+                      <MuteIcon />
                     </span>
-                  ) : (
-                    <RecordIcon />
-                  )}
-                </span>
-                <span className="text-xs text-ink/50 transition-colors group-hover:text-ink/70">{idleHint}</span>
+                    <span className="max-w-36 text-center text-xs text-ink/50">{t.recordMutedHint}</span>
+                  </button>
+                )}
               </div>
             </div>
           )}
@@ -1787,11 +1821,12 @@ function playBuffer(
   track: SessionTrack,
   onEnded: () => void,
   offset: number,
+  silent = false,
 ): TrackVoice {
   const source = ctx.createBufferSource()
   const gain = ctx.createGain()
   source.buffer = track.buffer
-  gain.gain.value = trackGain(track)
+  gain.gain.value = silent ? 0 : trackGain(track)
   source.connect(gain)
   gain.connect(ctx.destination)
   source.onended = onEnded
