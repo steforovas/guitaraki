@@ -77,22 +77,6 @@ export function CloseIcon() {
   )
 }
 
-export function HeadphonesIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-      <path
-        d="M2.3 7.8V7a4.7 4.7 0 0 1 9.4 0v.8"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-      />
-      <rect x="1.5" y="7.4" width="2.5" height="4.2" rx="1" fill="currentColor" />
-      <rect x="10" y="7.4" width="2.5" height="4.2" rx="1" fill="currentColor" />
-    </svg>
-  )
-}
-
 export function MuteIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">

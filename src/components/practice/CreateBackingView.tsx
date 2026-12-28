@@ -18,7 +18,6 @@ import {
   BackIcon,
   CheckIcon,
   CloseIcon,
-  HeadphonesIcon,
   MuteIcon,
   PauseIcon,
   PlayIcon,
@@ -36,7 +35,6 @@ type SessionTrack = {
   duration: number
   volume: number
   muted: boolean
-  solo: boolean
 }
 
 type TrackVoice = {
@@ -134,13 +132,12 @@ export function CreateBackingView() {
   })
 
   useEffect(() => {
-    const anySolo = tracks.some((track) => track.solo)
     for (const voice of trackVoicesRef.current) {
       const track = tracks.find((item) => item.id === voice.id)
       if (!track) continue
-      voice.gain.gain.value = trackGain(track, playingAll, anySolo)
+      voice.gain.gain.value = trackGain(track)
     }
-  }, [tracks, playingAll])
+  }, [tracks])
 
   useEffect(() => {
     mountedRef.current = true
@@ -524,7 +521,6 @@ export function CreateBackingView() {
       duration: sliced.duration,
       volume: 1,
       muted: false,
-      solo: false,
     }
     setTracks((current) => [...current, next])
     resetTake()
@@ -563,8 +559,6 @@ export function CreateBackingView() {
         clearMixCue()
       },
       offset,
-      false,
-      false,
     )
     trackVoicesRef.current = [voice]
     mixDurationRef.current = track.duration
@@ -597,7 +591,6 @@ export function CreateBackingView() {
     }
 
     playAllRemainingRef.current = playable.length
-    const anySolo = current.some((track) => track.solo)
     const voices = playable.map((track) =>
       playBuffer(
         ctx,
@@ -610,8 +603,6 @@ export function CreateBackingView() {
           clearMixCue()
         },
         startAt,
-        true,
-        anySolo,
       ),
     )
     trackVoicesRef.current = voices
@@ -676,7 +667,7 @@ export function CreateBackingView() {
     await startTrackPlay(track, next)
   }
 
-  function updateTrack(id: string, patch: Partial<Pick<SessionTrack, 'volume' | 'muted' | 'solo'>>) {
+  function updateTrack(id: string, patch: Partial<Pick<SessionTrack, 'volume' | 'muted'>>) {
     setTracks((current) => {
       const next = current.map((track) => (track.id === id ? { ...track, ...patch } : track))
       tracksRef.current = next
@@ -709,8 +700,16 @@ export function CreateBackingView() {
   }
 
   function onWavePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
-    if (phase !== 'review' || durationRef.current <= 0) return
     if (event.button !== 0) return
+    if (phase === 'idle') {
+      void startRecording()
+      return
+    }
+    if (phase === 'recording') {
+      stopRecording()
+      return
+    }
+    if (phase !== 'review' || durationRef.current <= 0) return
     if ((event.target as HTMLElement).closest('button')) return
     void seekReview(timeFromClientX(event.clientX))
   }
@@ -786,40 +785,46 @@ export function CreateBackingView() {
       <section className="rounded-lg border border-line/70 bg-paper p-3 sm:p-4">
         <div
           ref={wrapRef}
-          role={phase === 'review' ? 'slider' : undefined}
-          aria-label={phase === 'review' ? t.seekWaveform : undefined}
+          role={phase === 'review' ? 'slider' : phase === 'idle' || phase === 'recording' ? 'button' : undefined}
+          aria-label={phase === 'review' ? t.seekWaveform : phase === 'idle' ? t.record : phase === 'recording' ? t.stopRecord : undefined}
           aria-valuemin={phase === 'review' ? start : undefined}
           aria-valuemax={phase === 'review' ? end : undefined}
           aria-valuenow={phase === 'review' ? Number(playhead.toFixed(2)) : undefined}
-          tabIndex={phase === 'review' ? 0 : undefined}
+          tabIndex={phase === 'review' || phase === 'idle' || phase === 'recording' ? 0 : undefined}
           onPointerDown={onWavePointerDown}
-          className={`relative h-24 overflow-visible rounded-md bg-sand sm:h-28 ${phase === 'review' ? 'cursor-pointer' : ''}`}
+          onKeyDown={(event) => {
+            if (phase !== 'idle' && phase !== 'recording') return
+            if (event.key !== 'Enter') return
+            event.preventDefault()
+            if (phase === 'idle') {
+              void startRecording()
+              return
+            }
+            stopRecording()
+          }}
+          className={`group relative h-36 overflow-visible rounded-md bg-sand transition-colors sm:h-40 ${phase === 'review' || phase === 'idle' || phase === 'recording' ? 'cursor-pointer' : ''} ${phase === 'idle' || phase === 'recording' ? 'hover:bg-line/70' : ''}`}
         >
           <canvas ref={canvasRef} className="block h-full w-full rounded-md" />
 
           {phase === 'idle' && (
-            <div className="absolute inset-0 grid place-items-center">
-              <button
-                type="button"
-                onClick={() => void startRecording()}
-                aria-label={t.record}
-                className="grid size-12 place-items-center rounded-full bg-clay text-paper shadow-sm transition-colors hover:bg-ink"
-              >
-                <RecordIcon />
-              </button>
+            <div className="pointer-events-none absolute inset-0 grid place-items-center">
+              <div className="flex flex-col items-center gap-2">
+                <span className="grid size-12 place-items-center rounded-full bg-clay text-paper shadow-sm transition-colors group-hover:bg-ink">
+                  <RecordIcon />
+                </span>
+                <span className="text-xs text-ink/50 transition-colors group-hover:text-ink/70">{t.spaceHint}</span>
+              </div>
             </div>
           )}
 
           {phase === 'recording' && (
-            <div className="absolute inset-0 grid place-items-center">
-              <button
-                type="button"
-                onClick={stopRecording}
-                aria-label={t.stopRecord}
-                className="grid size-12 place-items-center rounded-full bg-ink text-paper shadow-sm transition-colors hover:bg-clay"
-              >
-                <StopIcon />
-              </button>
+            <div className="pointer-events-none absolute inset-0 grid place-items-center">
+              <div className="flex flex-col items-center gap-2">
+                <span className="grid size-12 place-items-center rounded-full bg-ink text-paper shadow-sm transition-colors group-hover:bg-clay">
+                  <StopIcon />
+                </span>
+                <span className="rounded-full bg-sand/80 px-2 py-0.5 text-xs text-ink/60 transition-colors group-hover:text-ink/75">{t.spaceHint}</span>
+              </div>
             </div>
           )}
 
@@ -960,17 +965,6 @@ export function CreateBackingView() {
                             className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
                           >
                             {active ? <PauseIcon /> : <PlayIcon />}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => updateTrack(track.id, { solo: !track.solo })}
-                            aria-pressed={track.solo}
-                            aria-label={`${t.soloTrack} ${label}`}
-                            className={`grid size-8 shrink-0 place-items-center rounded-full transition-colors ${
-                              track.solo ? 'bg-clay text-paper' : 'border border-line bg-sand text-ink hover:border-ink/30'
-                            }`}
-                          >
-                            <HeadphonesIcon />
                           </button>
                           <button
                             type="button"
@@ -1294,9 +1288,8 @@ function guideMarks(timelineDuration: number) {
   return marks
 }
 
-function trackGain(track: SessionTrack, mix: boolean, anySolo: boolean) {
+function trackGain(track: SessionTrack) {
   if (track.muted) return 0
-  if (mix && anySolo && !track.solo) return 0
   return track.volume
 }
 
@@ -1305,13 +1298,11 @@ function playBuffer(
   track: SessionTrack,
   onEnded: () => void,
   offset: number,
-  mix: boolean,
-  anySolo: boolean,
 ): TrackVoice {
   const source = ctx.createBufferSource()
   const gain = ctx.createGain()
   source.buffer = track.buffer
-  gain.gain.value = trackGain(track, mix, anySolo)
+  gain.gain.value = trackGain(track)
   source.connect(gain)
   gain.connect(ctx.destination)
   source.onended = onEnded
