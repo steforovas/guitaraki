@@ -28,6 +28,8 @@ type SessionTrack = {
 
 const WAVE_BUCKETS = 640
 const ANALYSER_SIZE = 2048
+const GUIDE_BPM = 80
+const GUIDE_BEATS = 4
 
 export function CreateBackingView() {
   const { t } = useLocale()
@@ -833,46 +835,145 @@ export function CreateBackingView() {
               {playingAll ? <PauseIcon /> : <PlayIcon />}
             </button>
           </div>
-          <ul className="flex flex-col gap-2">
-            {tracks.map((track, index) => {
-              const label = t.trackLabel.replace('{n}', String(index + 1))
-              const active = playingTrackId === track.id
-              const timelineDuration = Math.max(...tracks.map((item) => item.duration), 0.01)
-              const showPlayhead = playingAll || active || (mixCued && playingTrackId === null)
-              return (
-                <li key={track.id}>
-                  <article className="flex items-center gap-3 rounded-md border border-line bg-paper p-3 sm:gap-4 sm:p-4">
-                    <div className="flex w-36 shrink-0 items-center gap-2 sm:w-44 sm:gap-3">
-                      <button
-                        type="button"
-                        onClick={() => void toggleTrackPlay(track)}
-                        aria-label={active ? `${t.pauseTrack} ${label}` : `${t.playTrack} ${label}`}
-                        className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
-                      >
-                        {active ? <PauseIcon /> : <PlayIcon />}
-                      </button>
-                      <div className="min-w-0">
-                        <p className="font-display text-sm leading-tight text-ink sm:text-lg">{label}</p>
-                        <p className="mt-1 text-xs text-ink/50">{formatTime(track.duration)}</p>
+          <div className="flex flex-col gap-2">
+            <TimelineHeader
+              timelineDuration={Math.max(...tracks.map((item) => item.duration), 0.01)}
+              playheadTime={mixTime}
+              seekLabel={t.seekWaveform}
+              playheadLabel={t.globalPlayhead}
+              onSeek={(time) => void seekMix(time)}
+            />
+            <ul className="flex flex-col gap-2">
+              {tracks.map((track, index) => {
+                const label = t.trackLabel.replace('{n}', String(index + 1))
+                const active = playingTrackId === track.id
+                const timelineDuration = Math.max(...tracks.map((item) => item.duration), 0.01)
+                return (
+                  <li key={track.id}>
+                    <article className="flex items-center gap-3 rounded-md border border-line bg-paper p-3 sm:gap-4 sm:p-4">
+                      <div className="flex w-36 shrink-0 items-center gap-2 sm:w-44 sm:gap-3">
+                        <button
+                          type="button"
+                          onClick={() => void toggleTrackPlay(track)}
+                          aria-label={active ? `${t.pauseTrack} ${label}` : `${t.playTrack} ${label}`}
+                          className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
+                        >
+                          {active ? <PauseIcon /> : <PlayIcon />}
+                        </button>
+                        <div className="min-w-0">
+                          <p className="font-display text-sm leading-tight text-ink sm:text-lg">{label}</p>
+                          <p className="mt-1 text-xs text-ink/50">{formatTime(track.duration)}</p>
+                        </div>
                       </div>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <TrackWaveform
-                        peaks={track.peaks}
-                        duration={track.duration}
-                        timelineDuration={timelineDuration}
-                        playheadTime={showPlayhead ? mixTime : null}
-                        seekLabel={t.seekWaveform}
-                        onSeek={(time) => void seekMix(time)}
-                      />
-                    </div>
-                  </article>
-                </li>
-              )
-            })}
-          </ul>
+                      <div className="min-w-0 flex-1">
+                        <TrackWaveform
+                          peaks={track.peaks}
+                          duration={track.duration}
+                          timelineDuration={timelineDuration}
+                          playheadTime={mixTime}
+                          seekLabel={t.seekWaveform}
+                          onSeek={(time) => void seekMix(time)}
+                        />
+                      </div>
+                    </article>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
         </section>
       )}
+    </div>
+  )
+}
+
+function TimelineHeader({
+  timelineDuration,
+  playheadTime,
+  seekLabel,
+  playheadLabel,
+  onSeek,
+}: {
+  timelineDuration: number
+  playheadTime: number
+  seekLabel: string
+  playheadLabel: string
+  onSeek: (time: number) => void
+}) {
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  const marks = guideMarks(timelineDuration)
+  const playRatio = timelineDuration > 0 ? Math.min(1, Math.max(0, playheadTime / timelineDuration)) : 0
+  const minLabelPx = 22
+  const beatPx = width > 0 && marks.length > 1 ? width / (marks.length - 1) : width
+  const labelStep = beatPx >= minLabelPx ? 1 : beatPx * 2 >= minLabelPx ? 2 : GUIDE_BEATS
+
+  useEffect(() => {
+    const wrap = wrapRef.current
+    if (!wrap) return
+
+    const update = () => setWidth(wrap.clientWidth)
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(wrap)
+    return () => observer.disconnect()
+  }, [])
+
+  function seekFromEvent(event: ReactPointerEvent<HTMLDivElement>) {
+    const wrap = wrapRef.current
+    if (!wrap || event.button !== 0 || timelineDuration <= 0) return
+    const rect = wrap.getBoundingClientRect()
+    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+    onSeek(ratio * timelineDuration)
+  }
+
+  return (
+    <div className="flex items-stretch gap-3 px-3 sm:gap-4 sm:px-4">
+      <div className="w-36 shrink-0 sm:w-44" />
+      <div
+        ref={wrapRef}
+        role="slider"
+        aria-label={seekLabel}
+        aria-valuemin={0}
+        aria-valuemax={timelineDuration}
+        aria-valuenow={Number(playheadTime.toFixed(2))}
+        aria-valuetext={playheadLabel}
+        tabIndex={0}
+        onPointerDown={seekFromEvent}
+        className="relative min-w-0 flex-1 cursor-pointer select-none"
+      >
+        <div className="relative h-5">
+          {marks.map((mark) => {
+            const showLabel = (mark.n - 1) % labelStep === 0
+            if (!showLabel) return null
+            return (
+              <span
+                key={mark.n}
+                className={`absolute top-0 text-[10px] leading-none ${mark.ratio >= 0.98 ? '-translate-x-full' : mark.ratio > 0 ? '-translate-x-1/2' : ''} ${mark.n === 1 || (mark.n - 1) % GUIDE_BEATS === 0 ? 'font-medium text-ink/70' : 'text-ink/40'}`}
+                style={{ left: `${mark.ratio * 100}%` }}
+              >
+                {mark.n}
+              </span>
+            )
+          })}
+        </div>
+        <div className="relative mt-1 h-7 overflow-visible rounded-md bg-sand">
+          {marks.map((mark) => (
+            <span
+              key={`tick-${mark.n}`}
+              className={`absolute top-0 h-full w-px ${mark.n === 1 || (mark.n - 1) % GUIDE_BEATS === 0 ? 'bg-ink/20' : 'bg-ink/10'}`}
+              style={{ left: `${mark.ratio * 100}%` }}
+            />
+          ))}
+          <span
+            className="absolute top-0 z-10 flex h-full -translate-x-1/2 flex-col items-center"
+            style={{ left: `${playRatio * 100}%` }}
+          >
+            <span className="size-0 border-x-[5px] border-t-[6px] border-x-transparent border-t-clay" />
+            <span className="w-0.5 flex-1 bg-clay" />
+          </span>
+        </div>
+      </div>
     </div>
   )
 }
@@ -888,7 +989,7 @@ function TrackWaveform({
   peaks: Float32Array
   duration: number
   timelineDuration: number
-  playheadTime: number | null
+  playheadTime: number
   seekLabel: string
   onSeek: (time: number) => void
 }) {
@@ -905,7 +1006,7 @@ function TrackWaveform({
       drawWaveform(canvas, peaks, {
         startRatio: 0,
         endRatio: 1,
-        playheadRatio: playheadTime === null || timelineDuration <= 0 ? null : Math.min(1, playheadTime / timelineDuration),
+        playheadRatio: timelineDuration <= 0 ? null : Math.min(1, playheadTime / timelineDuration),
         dimOutside: false,
         contentRatio,
       })
@@ -932,12 +1033,19 @@ function TrackWaveform({
       aria-label={seekLabel}
       aria-valuemin={0}
       aria-valuemax={timelineDuration}
-      aria-valuenow={Number((playheadTime ?? 0).toFixed(2))}
+      aria-valuenow={Number(playheadTime.toFixed(2))}
       tabIndex={0}
       onPointerDown={onPointerDown}
-      className="h-16 cursor-pointer overflow-hidden rounded-md bg-sand"
+      className="relative h-16 cursor-pointer overflow-hidden rounded-md bg-sand"
     >
-      <canvas ref={canvasRef} className="block h-full w-full" />
+      {guideMarks(timelineDuration).map((mark) => (
+        <span
+          key={mark.n}
+          className={`pointer-events-none absolute top-0 h-full w-px ${mark.n === 1 || (mark.n - 1) % GUIDE_BEATS === 0 ? 'bg-ink/15' : 'bg-ink/8'}`}
+          style={{ left: `${mark.ratio * 100}%` }}
+        />
+      ))}
+      <canvas ref={canvasRef} className="relative block h-full w-full" />
     </div>
   )
 }
@@ -1049,6 +1157,21 @@ function drawWaveform(
   ctx.moveTo(playX, 0)
   ctx.lineTo(playX, height)
   ctx.stroke()
+}
+
+function guideMarks(timelineDuration: number) {
+  const beatSec = 60 / GUIDE_BPM
+  const marks: { n: number; ratio: number }[] = []
+  if (timelineDuration <= 0) return marks
+
+  for (let i = 0; i * beatSec <= timelineDuration + 0.0001; i += 1) {
+    marks.push({
+      n: i + 1,
+      ratio: Math.min(1, (i * beatSec) / timelineDuration),
+    })
+  }
+
+  return marks
 }
 
 function playBuffer(ctx: AudioContext, buffer: AudioBuffer, onEnded: () => void, offset = 0) {
