@@ -77,6 +77,44 @@ export function CloseIcon() {
   )
 }
 
+export function HeadphonesIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+      <path
+        d="M2.3 7.8V7a4.7 4.7 0 0 1 9.4 0v.8"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+      <rect x="1.5" y="7.4" width="2.5" height="4.2" rx="1" fill="currentColor" />
+      <rect x="10" y="7.4" width="2.5" height="4.2" rx="1" fill="currentColor" />
+    </svg>
+  )
+}
+
+export function MuteIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+      <path d="M2.2 5.4h1.8L6.6 3.2v7.6L4 8.6H2.2V5.4z" fill="currentColor" />
+      <path
+        d="M8.2 5.2c.7.6.7 3 0 3.6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+      />
+      <path
+        d="M2.4 11.6 11.6 2.4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
 export function BackIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">

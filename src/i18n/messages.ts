@@ -67,6 +67,9 @@ export const messages = {
     playbackPosition: 'Playback position',
     playTrack: 'Play',
     pauseTrack: 'Pause',
+    trackVolume: 'Volume',
+    soloTrack: 'Solo',
+    muteTrack: 'Mute',
     audioMissing: 'Audio file not found. Add {file} to public/tracks.',
 
     metronome: 'Metronome',
@@ -146,6 +149,9 @@ export const messages = {
     playbackPosition: 'Θέση αναπαραγωγής',
     playTrack: 'Αναπαραγωγή',
     pauseTrack: 'Παύση',
+    trackVolume: 'Ένταση',
+    soloTrack: 'Σόλο',
+    muteTrack: 'Σίγαση',
     audioMissing: 'Το αρχείο ήχου δεν βρέθηκε. Πρόσθεσε το {file} στο public/tracks.',
 
     metronome: 'Μετρονόμος',

@@ -14,7 +14,17 @@ import {
   stopStream,
   type RecordError,
 } from '../../lib/recorder'
-import { BackIcon, CheckIcon, CloseIcon, PauseIcon, PlayIcon, RecordIcon, StopIcon } from '../icons'
+import {
+  BackIcon,
+  CheckIcon,
+  CloseIcon,
+  HeadphonesIcon,
+  MuteIcon,
+  PauseIcon,
+  PlayIcon,
+  RecordIcon,
+  StopIcon,
+} from '../icons'
 
 type Phase = 'idle' | 'recording' | 'decoding' | 'review'
 type Handle = 'start' | 'end'
@@ -24,6 +34,15 @@ type SessionTrack = {
   buffer: AudioBuffer
   peaks: Float32Array
   duration: number
+  volume: number
+  muted: boolean
+  solo: boolean
+}
+
+type TrackVoice = {
+  id: string
+  source: AudioBufferSourceNode
+  gain: GainNode
 }
 
 const WAVE_BUCKETS = 640
@@ -48,6 +67,7 @@ export function CreateBackingView() {
   const [tracks, setTracks] = useState<SessionTrack[]>([])
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null)
   const [playingAll, setPlayingAll] = useState(false)
+  const [mixClock, setMixClock] = useState(0)
   const [mixTime, setMixTime] = useState(0)
   const [mixCued, setMixCued] = useState(false)
 
@@ -60,7 +80,7 @@ export function CreateBackingView() {
   const samplesRef = useRef<Float32Array<ArrayBuffer> | null>(null)
   const bufferRef = useRef<AudioBuffer | null>(null)
   const sourceRef = useRef<AudioBufferSourceNode | null>(null)
-  const trackSourcesRef = useRef<AudioBufferSourceNode[]>([])
+  const trackVoicesRef = useRef<TrackVoice[]>([])
   const rafRef = useRef<number | null>(null)
   const startedAtRef = useRef(0)
   const startRef = useRef(0)
@@ -102,14 +122,23 @@ export function CreateBackingView() {
   }, [mixCued])
 
   useEffect(() => {
+    const anySolo = tracks.some((track) => track.solo)
+    for (const voice of trackVoicesRef.current) {
+      const track = tracks.find((item) => item.id === voice.id)
+      if (!track) continue
+      voice.gain.gain.value = trackGain(track, playingAll, anySolo)
+    }
+  }, [tracks, playingAll])
+
+  useEffect(() => {
     mountedRef.current = true
     return () => {
       mountedRef.current = false
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
       stopSource(sourceRef.current)
       sourceRef.current = null
-      stopSources(trackSourcesRef.current)
-      trackSourcesRef.current = []
+      stopVoices(trackVoicesRef.current)
+      trackVoicesRef.current = []
       const recorder = recorderRef.current
       if (recorder && recorder.state !== 'inactive') {
         recorder.onstop = null
@@ -187,7 +216,7 @@ export function CreateBackingView() {
       active = false
       stopLiveLoop()
     }
-  }, [playingAll, playingTrackId])
+  }, [playingAll, playingTrackId, mixClock])
 
   function ensureContext() {
     const ctx = ctxRef.current ?? new AudioContext()
@@ -208,8 +237,8 @@ export function CreateBackingView() {
   }
 
   function stopTrackPlayback(resetPlayhead = true) {
-    stopSources(trackSourcesRef.current)
-    trackSourcesRef.current = []
+    stopVoices(trackVoicesRef.current)
+    trackVoicesRef.current = []
     playAllRemainingRef.current = 0
     setPlayingTrackId(null)
     setPlayingAll(false)
@@ -456,6 +485,9 @@ export function CreateBackingView() {
       buffer: sliced,
       peaks: peaksFromBuffer(sliced, WAVE_BUCKETS),
       duration: sliced.duration,
+      volume: 1,
+      muted: false,
+      solo: false,
     }
     setTracks((current) => [...current, next])
     resetTake()
@@ -483,18 +515,21 @@ export function CreateBackingView() {
     stopLiveLoop()
     stopPreview()
     stopTrackPlayback(false)
-    const source = playBuffer(
+    const live = tracksRef.current.find((item) => item.id === track.id) ?? track
+    const voice = playBuffer(
       ctx,
-      track.buffer,
+      live,
       () => {
-        if (!trackSourcesRef.current.includes(source)) return
-        trackSourcesRef.current = []
+        if (!trackVoicesRef.current.some((item) => item.source === voice.source)) return
+        trackVoicesRef.current = []
         setPlayingTrackId(null)
         clearMixCue()
       },
       offset,
+      false,
+      false,
     )
-    trackSourcesRef.current = [source]
+    trackVoicesRef.current = [voice]
     mixDurationRef.current = track.duration
     mixOffsetRef.current = offset
     playStartedAtRef.current = ctx.currentTime
@@ -503,6 +538,7 @@ export function CreateBackingView() {
     setMixTime(offset)
     setMixCued(true)
     setPlayingTrackId(track.id)
+    setMixClock((current) => current + 1)
   }
 
   async function startPlayAll(offset: number) {
@@ -524,21 +560,24 @@ export function CreateBackingView() {
     }
 
     playAllRemainingRef.current = playable.length
-    const sources = playable.map((track) =>
+    const anySolo = current.some((track) => track.solo)
+    const voices = playable.map((track) =>
       playBuffer(
         ctx,
-        track.buffer,
+        track,
         () => {
           playAllRemainingRef.current -= 1
           if (playAllRemainingRef.current > 0) return
-          trackSourcesRef.current = []
+          trackVoicesRef.current = []
           setPlayingAll(false)
           clearMixCue()
         },
         startAt,
+        true,
+        anySolo,
       ),
     )
-    trackSourcesRef.current = sources
+    trackVoicesRef.current = voices
     mixDurationRef.current = Math.max(...current.map((track) => track.duration), 0)
     mixOffsetRef.current = startAt
     playStartedAtRef.current = ctx.currentTime
@@ -547,6 +586,7 @@ export function CreateBackingView() {
     setMixTime(startAt)
     setMixCued(true)
     setPlayingAll(true)
+    setMixClock((current) => current + 1)
   }
 
   async function toggleTrackPlay(track: SessionTrack) {
@@ -597,6 +637,14 @@ export function CreateBackingView() {
       return
     }
     await startTrackPlay(track, next)
+  }
+
+  function updateTrack(id: string, patch: Partial<Pick<SessionTrack, 'volume' | 'muted' | 'solo'>>) {
+    setTracks((current) => {
+      const next = current.map((track) => (track.id === id ? { ...track, ...patch } : track))
+      tracksRef.current = next
+      return next
+    })
   }
 
   function timeFromClientX(clientX: number) {
@@ -698,7 +746,7 @@ export function CreateBackingView() {
         <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink/65">{t.createHint}</p>
       </header>
 
-      <section className="rounded-lg border border-line/70 bg-paper p-4 sm:p-5">
+      <section className="rounded-lg border border-line/70 bg-paper p-3 sm:p-4">
         <div
           ref={wrapRef}
           role={phase === 'review' ? 'slider' : undefined}
@@ -708,7 +756,7 @@ export function CreateBackingView() {
           aria-valuenow={phase === 'review' ? Number(playhead.toFixed(2)) : undefined}
           tabIndex={phase === 'review' ? 0 : undefined}
           onPointerDown={onWavePointerDown}
-          className={`relative h-40 overflow-visible rounded-md bg-sand sm:h-48 ${phase === 'review' ? 'cursor-pointer' : ''}`}
+          className={`relative h-24 overflow-visible rounded-md bg-sand sm:h-28 ${phase === 'review' ? 'cursor-pointer' : ''}`}
         >
           <canvas ref={canvasRef} className="block h-full w-full rounded-md" />
 
@@ -851,18 +899,51 @@ export function CreateBackingView() {
                 return (
                   <li key={track.id}>
                     <article className="flex items-stretch gap-3 px-3 sm:gap-4 sm:px-4">
-                      <div className="my-1 flex w-36 shrink-0 items-center gap-2 rounded-md bg-paper px-2 py-2 sm:w-44 sm:gap-3 sm:px-3">
-                        <button
-                          type="button"
-                          onClick={() => void toggleTrackPlay(track)}
-                          aria-label={active ? `${t.pauseTrack} ${label}` : `${t.playTrack} ${label}`}
-                          className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
-                        >
-                          {active ? <PauseIcon /> : <PlayIcon />}
-                        </button>
-                        <div className="min-w-0">
-                          <p className="font-display text-sm leading-tight text-ink sm:text-lg">{label}</p>
-                          <p className="mt-1 text-xs text-ink/50">{formatTime(track.duration)}</p>
+                      <div className="my-1 flex w-52 shrink-0 flex-col gap-2 rounded-md bg-paper px-2 py-2 sm:w-60 sm:px-3">
+                        <div className="flex items-center gap-2">
+                          <p className="min-w-0 flex-1 font-display text-sm leading-tight text-ink sm:text-base">{label}</p>
+                          <input
+                            type="range"
+                            min={0}
+                            max={1}
+                            step={0.01}
+                            value={track.volume}
+                            aria-label={`${t.trackVolume} ${label}`}
+                            onChange={(event) => updateTrack(track.id, { volume: event.target.valueAsNumber })}
+                            className="h-1 w-16 cursor-pointer accent-clay sm:w-20"
+                          />
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => void toggleTrackPlay(track)}
+                            aria-label={active ? `${t.pauseTrack} ${label}` : `${t.playTrack} ${label}`}
+                            className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
+                          >
+                            {active ? <PauseIcon /> : <PlayIcon />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateTrack(track.id, { solo: !track.solo })}
+                            aria-pressed={track.solo}
+                            aria-label={`${t.soloTrack} ${label}`}
+                            className={`grid size-8 shrink-0 place-items-center rounded-full transition-colors ${
+                              track.solo ? 'bg-clay text-paper' : 'border border-line bg-sand text-ink hover:border-ink/30'
+                            }`}
+                          >
+                            <HeadphonesIcon />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateTrack(track.id, { muted: !track.muted })}
+                            aria-pressed={track.muted}
+                            aria-label={`${t.muteTrack} ${label}`}
+                            className={`grid size-8 shrink-0 place-items-center rounded-full transition-colors ${
+                              track.muted ? 'bg-ink text-paper' : 'border border-line bg-sand text-ink hover:border-ink/30'
+                            }`}
+                          >
+                            <MuteIcon />
+                          </button>
                         </div>
                       </div>
                       <div className="relative min-h-16 min-w-0 flex-1 self-stretch">
@@ -929,7 +1010,7 @@ function TimelineHeader({
 
   return (
     <div className="flex items-stretch gap-3 px-3 sm:gap-4 sm:px-4">
-      <div className="w-36 shrink-0 sm:w-44" />
+      <div className="w-52 shrink-0 sm:w-60" />
       <div
         ref={wrapRef}
         role="slider"
@@ -1174,15 +1255,31 @@ function guideMarks(timelineDuration: number) {
   return marks
 }
 
-function playBuffer(ctx: AudioContext, buffer: AudioBuffer, onEnded: () => void, offset = 0) {
+function trackGain(track: SessionTrack, mix: boolean, anySolo: boolean) {
+  if (track.muted) return 0
+  if (mix && anySolo && !track.solo) return 0
+  return track.volume
+}
+
+function playBuffer(
+  ctx: AudioContext,
+  track: SessionTrack,
+  onEnded: () => void,
+  offset: number,
+  mix: boolean,
+  anySolo: boolean,
+): TrackVoice {
   const source = ctx.createBufferSource()
-  source.buffer = buffer
-  source.connect(ctx.destination)
+  const gain = ctx.createGain()
+  source.buffer = track.buffer
+  gain.gain.value = trackGain(track, mix, anySolo)
+  source.connect(gain)
+  gain.connect(ctx.destination)
   source.onended = onEnded
-  const startAt = Math.min(Math.max(0, offset), Math.max(0, buffer.duration - 0.01))
-  const length = Math.max(0.01, buffer.duration - startAt)
+  const startAt = Math.min(Math.max(0, offset), Math.max(0, track.buffer.duration - 0.01))
+  const length = Math.max(0.01, track.buffer.duration - startAt)
   source.start(0, startAt, length)
-  return source
+  return { id: track.id, source, gain }
 }
 
 function stopSource(source: AudioBufferSourceNode | null) {
@@ -1195,6 +1292,9 @@ function stopSource(source: AudioBufferSourceNode | null) {
   }
 }
 
-function stopSources(sources: AudioBufferSourceNode[]) {
-  for (const source of sources) stopSource(source)
+function stopVoices(voices: TrackVoice[]) {
+  for (const voice of voices) {
+    stopSource(voice.source)
+    voice.gain.disconnect()
+  }
 }
