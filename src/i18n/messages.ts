@@ -76,6 +76,10 @@ export const messages = {
     pauseTrack: 'Pause',
     trackVolume: 'Volume',
     muteTrack: 'Mute',
+    editTrack: 'Edit',
+    deleteTrack: 'Delete',
+    keepTrackEdit: 'Keep trim',
+    discardTrackEdit: 'Cancel edit',
     audioMissing: 'Audio file not found. Add {file} to public/tracks.',
 
     metronome: 'Metronome',
@@ -176,6 +180,10 @@ export const messages = {
     pauseTrack: 'Παύση',
     trackVolume: 'Ένταση',
     muteTrack: 'Σίγαση',
+    editTrack: 'Επεξεργασία',
+    deleteTrack: 'Διαγραφή',
+    keepTrackEdit: 'Κράτα το κόψιμο',
+    discardTrackEdit: 'Ακύρωση επεξεργασίας',
     audioMissing: 'Το αρχείο ήχου δεν βρέθηκε. Πρόσθεσε το {file} στο public/tracks.',
 
     metronome: 'Μετρονόμος',

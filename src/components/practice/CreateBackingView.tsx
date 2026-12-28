@@ -18,6 +18,7 @@ import {
   BackIcon,
   CheckIcon,
   CloseIcon,
+  EditIcon,
   LoopIcon,
   MuteIcon,
   PauseIcon,
@@ -25,6 +26,7 @@ import {
   RecordIcon,
   SkipStartIcon,
   StopIcon,
+  TrashIcon,
 } from '../icons'
 
 type Phase = 'idle' | 'recording' | 'decoding' | 'review'
@@ -32,6 +34,11 @@ type Handle = 'start' | 'end'
 
 type SessionTrack = {
   id: string
+  source: AudioBuffer
+  sourcePeaks: Float32Array
+  sourceDuration: number
+  start: number
+  end: number
   buffer: AudioBuffer
   peaks: Float32Array
   duration: number
@@ -65,10 +72,12 @@ export function CreateBackingView() {
   const [playhead, setPlayhead] = useState(0)
   const [peaks, setPeaks] = useState<Float32Array>(() => new Float32Array(0))
   const [tracks, setTracks] = useState<SessionTrack[]>([])
+  const [editingTrackId, setEditingTrackId] = useState<string | null>(null)
+  const [editStart, setEditStart] = useState(0)
+  const [editEnd, setEditEnd] = useState(0)
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null)
   const [playingAll, setPlayingAll] = useState(false)
   const [mixLoop, setMixLoop] = useState(false)
-  const [mixClock, setMixClock] = useState(0)
   const [mixTime, setMixTime] = useState(0)
   const [mixCued, setMixCued] = useState(false)
 
@@ -98,7 +107,12 @@ export function CreateBackingView() {
   const mountedRef = useRef(true)
   const drawRef = useRef<() => void>(() => {})
   const tracksRef = useRef(tracks)
+  const editingTrackIdRef = useRef<string | null>(null)
+  const editStartRef = useRef(0)
+  const editEndRef = useRef(0)
   const playAllRemainingRef = useRef(0)
+  const playGenRef = useRef(0)
+  const mixRafRef = useRef<number | null>(null)
   const mixDurationRef = useRef(0)
   const phaseRef = useRef(phase)
   const startRecordingRef = useRef<() => Promise<void>>(async () => {})
@@ -135,6 +149,15 @@ export function CreateBackingView() {
   useEffect(() => {
     tracksRef.current = tracks
   }, [tracks])
+
+  useEffect(() => {
+    editingTrackIdRef.current = editingTrackId
+  }, [editingTrackId])
+
+  useEffect(() => {
+    editStartRef.current = editStart
+    editEndRef.current = editEnd
+  }, [editStart, editEnd])
 
   useEffect(() => {
     playheadRef.current = playhead
@@ -180,6 +203,7 @@ export function CreateBackingView() {
     return () => {
       mountedRef.current = false
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+      if (mixRafRef.current !== null) window.clearInterval(mixRafRef.current)
       stopSource(sourceRef.current)
       sourceRef.current = null
       stopVoices(trackVoicesRef.current)
@@ -244,24 +268,23 @@ export function CreateBackingView() {
       if (!active) return
 
       const ctx = ctxRef.current
-      if (ctx) {
-        const next = Math.min(
-          mixOffsetRef.current + Math.max(0, ctx.currentTime - playStartedAtRef.current),
-          mixDurationRef.current,
-        )
-        mixTimeRef.current = next
-        setMixTime(next)
-      }
+      if (!ctx) return
 
-      rafRef.current = requestAnimationFrame(tick)
+      const next = Math.min(
+        mixOffsetRef.current + Math.max(0, ctx.currentTime - playStartedAtRef.current),
+        mixDurationRef.current,
+      )
+      mixTimeRef.current = next
+      setMixTime(next)
     }
 
-    rafRef.current = requestAnimationFrame(tick)
+    tick()
+    mixRafRef.current = window.setInterval(tick, 50)
     return () => {
       active = false
-      stopLiveLoop()
+      stopMixLoop()
     }
-  }, [playingAll, playingTrackId, mixClock])
+  }, [playingAll, playingTrackId])
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -301,6 +324,19 @@ export function CreateBackingView() {
     rafRef.current = null
   }
 
+  function stopMixLoop() {
+    if (mixRafRef.current === null) return
+    window.clearInterval(mixRafRef.current)
+    mixRafRef.current = null
+  }
+
+  function haltVoices() {
+    playGenRef.current += 1
+    stopVoices(trackVoicesRef.current)
+    trackVoicesRef.current = []
+    playAllRemainingRef.current = 0
+  }
+
   function stopPreview() {
     stopSource(sourceRef.current)
     sourceRef.current = null
@@ -308,9 +344,7 @@ export function CreateBackingView() {
   }
 
   function stopTrackPlayback(resetPlayhead = true) {
-    stopVoices(trackVoicesRef.current)
-    trackVoicesRef.current = []
-    playAllRemainingRef.current = 0
+    haltVoices()
     setPlayingTrackId(null)
     setPlayingAll(false)
     if (!resetPlayhead) return
@@ -322,12 +356,13 @@ export function CreateBackingView() {
   }
 
   function pauseTrackPlayback() {
-    stopLiveLoop()
+    stopMixLoop()
     stopTrackPlayback(false)
   }
 
   function stopAllPlayback() {
     stopLiveLoop()
+    stopMixLoop()
     stopPreview()
     stopTrackPlayback()
   }
@@ -382,6 +417,7 @@ export function CreateBackingView() {
 
   async function startRecording() {
     setError(null)
+    cancelTrackEdit()
     stopAllPlayback()
 
     if (!isRecordingSupported()) {
@@ -553,6 +589,11 @@ export function CreateBackingView() {
     const sliced = sliceBuffer(ctx, buffer, startRef.current, endRef.current)
     const next: SessionTrack = {
       id: crypto.randomUUID(),
+      source: buffer,
+      sourcePeaks: peaks,
+      sourceDuration: buffer.duration,
+      start: startRef.current,
+      end: endRef.current,
       buffer: sliced,
       peaks: peaksFromBuffer(sliced, WAVE_BUCKETS),
       duration: sliced.duration,
@@ -582,14 +623,15 @@ export function CreateBackingView() {
     const ctx = ensureContext()
     if (ctx.state === 'suspended') await ctx.resume()
 
-    stopLiveLoop()
     stopPreview()
-    stopTrackPlayback(false)
+    haltVoices()
+    const gen = playGenRef.current
     const live = tracksRef.current.find((item) => item.id === track.id) ?? track
     const voice = playBuffer(
       ctx,
       live,
       () => {
+        if (playGenRef.current !== gen) return
         if (!trackVoicesRef.current.some((item) => item.source === voice.source)) return
         trackVoicesRef.current = []
         if (mixLoopRef.current) {
@@ -602,7 +644,7 @@ export function CreateBackingView() {
       offset,
     )
     trackVoicesRef.current = [voice]
-    mixDurationRef.current = track.duration
+    mixDurationRef.current = live.duration
     mixOffsetRef.current = offset
     playStartedAtRef.current = ctx.currentTime
     mixTimeRef.current = offset
@@ -610,7 +652,7 @@ export function CreateBackingView() {
     setMixTime(offset)
     setMixCued(true)
     setPlayingTrackId(track.id)
-    setMixClock((current) => current + 1)
+    setPlayingAll(false)
   }
 
   async function startPlayAll(offset: number) {
@@ -620,11 +662,12 @@ export function CreateBackingView() {
     const ctx = ensureContext()
     if (ctx.state === 'suspended') await ctx.resume()
 
-    stopLiveLoop()
     stopPreview()
-    stopTrackPlayback(false)
+    haltVoices()
+    const gen = playGenRef.current
 
-    let startAt = offset
+    const timeline = Math.max(...current.map((track) => track.duration), 0)
+    let startAt = Math.min(timeline, Math.max(0, offset))
     let playable = current.filter((track) => startAt < track.duration - 0.01)
     if (playable.length === 0) {
       startAt = 0
@@ -637,9 +680,10 @@ export function CreateBackingView() {
         ctx,
         track,
         () => {
+          if (playGenRef.current !== gen) return
           playAllRemainingRef.current -= 1
           if (playAllRemainingRef.current > 0) return
-          trackVoicesRef.current = []
+          haltVoices()
           if (mixLoopRef.current) {
             void startPlayAllRef.current(0)
             return
@@ -651,15 +695,15 @@ export function CreateBackingView() {
       ),
     )
     trackVoicesRef.current = voices
-    mixDurationRef.current = Math.max(...current.map((track) => track.duration), 0)
+    mixDurationRef.current = timeline
     mixOffsetRef.current = startAt
     playStartedAtRef.current = ctx.currentTime
     mixTimeRef.current = startAt
     mixCuedRef.current = true
     setMixTime(startAt)
     setMixCued(true)
+    setPlayingTrackId(null)
     setPlayingAll(true)
-    setMixClock((current) => current + 1)
   }
 
   async function toggleTrackPlay(track: SessionTrack) {
@@ -738,6 +782,86 @@ export function CreateBackingView() {
       tracksRef.current = next
       return next
     })
+  }
+
+  function clampMixTime(nextTracks: SessionTrack[]) {
+    const timeline = Math.max(...nextTracks.map((track) => track.duration), 0)
+    if (mixTimeRef.current <= timeline) return
+    mixTimeRef.current = timeline
+    setMixTime(timeline)
+  }
+
+  function applyTrackTrim(id: string, start: number, end: number) {
+    const ctx = ensureContext()
+    setTracks((current) => {
+      const next = current.map((track) => {
+        if (track.id !== id) return track
+        const sliced = sliceBuffer(ctx, track.source, start, end)
+        return {
+          ...track,
+          start,
+          end,
+          buffer: sliced,
+          peaks: peaksFromBuffer(sliced, WAVE_BUCKETS),
+          duration: sliced.duration,
+        }
+      })
+      tracksRef.current = next
+      clampMixTime(next)
+      return next
+    })
+  }
+
+  function cancelTrackEdit() {
+    if (!editingTrackIdRef.current) return
+    editingTrackIdRef.current = null
+    setEditingTrackId(null)
+  }
+
+  function confirmTrackEdit() {
+    const id = editingTrackIdRef.current
+    if (!id) return
+    applyTrackTrim(id, editStartRef.current, editEndRef.current)
+    editingTrackIdRef.current = null
+    setEditingTrackId(null)
+  }
+
+  function startTrackEdit(track: SessionTrack) {
+    stopAllPlayback()
+    if (editingTrackIdRef.current === track.id) return
+    cancelTrackEdit()
+    editingTrackIdRef.current = track.id
+    editStartRef.current = track.start
+    editEndRef.current = track.end
+    setEditingTrackId(track.id)
+    setEditStart(track.start)
+    setEditEnd(track.end)
+  }
+
+  function deleteTrack(id: string) {
+    stopAllPlayback()
+    if (editingTrackIdRef.current === id) cancelTrackEdit()
+    setTracks((current) => {
+      const next = current.filter((track) => track.id !== id)
+      tracksRef.current = next
+      clampMixTime(next)
+      return next
+    })
+  }
+
+  function moveTrackHandle(handle: Handle, time: number) {
+    const track = tracksRef.current.find((item) => item.id === editingTrackIdRef.current)
+    if (!track) return
+    const next = clampSelection(
+      handle === 'start' ? time : editStartRef.current,
+      handle === 'end' ? time : editEndRef.current,
+      track.sourceDuration,
+      handle,
+    )
+    editStartRef.current = next.start
+    editEndRef.current = next.end
+    setEditStart(next.start)
+    setEditEnd(next.end)
   }
 
   function timeFromClientX(clientX: number) {
@@ -1022,12 +1146,52 @@ export function CreateBackingView() {
               {tracks.map((track, index) => {
                 const label = t.trackLabel.replace('{n}', String(index + 1))
                 const active = playingTrackId === track.id
+                const editing = editingTrackId === track.id
                 const timelineDuration = Math.max(...tracks.map((item) => item.duration), 0.01)
                 return (
                   <li key={track.id}>
                     <article className="flex items-stretch gap-3 pr-3 sm:gap-4 sm:pr-4">
                       <div className="my-1 flex w-52 shrink-0 flex-col gap-2 rounded-md bg-paper px-2 py-2 sm:w-60 sm:px-3">
-                        <p className="min-w-0 font-display text-sm leading-tight text-ink sm:text-base">{label}</p>
+                        <div className="flex items-center gap-1.5">
+                          <p className="min-w-0 flex-1 font-display text-sm leading-tight text-ink sm:text-base">{label}</p>
+                          {editing ? (
+                            <div className="flex animate-pop items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={cancelTrackEdit}
+                                aria-label={`${t.discardTrackEdit} ${label}`}
+                                className="grid size-6 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 [&_svg]:size-3"
+                              >
+                                <CloseIcon />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={confirmTrackEdit}
+                                aria-label={`${t.keepTrackEdit} ${label}`}
+                                className="grid size-6 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay [&_svg]:size-3"
+                              >
+                                <CheckIcon />
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => startTrackEdit(track)}
+                              aria-label={`${t.editTrack} ${label}`}
+                              className="grid size-6 shrink-0 animate-pop place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 [&_svg]:size-3"
+                            >
+                              <EditIcon />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => deleteTrack(track.id)}
+                            aria-label={`${t.deleteTrack} ${label}`}
+                            className="grid size-6 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 [&_svg]:size-3"
+                          >
+                            <TrashIcon />
+                          </button>
+                        </div>
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
@@ -1060,14 +1224,20 @@ export function CreateBackingView() {
                           />
                         </div>
                       </div>
-                      <div className="relative min-h-16 min-w-0 flex-1 self-stretch">
+                      <div className={`relative min-w-0 flex-1 self-stretch ${editing ? 'min-h-28 overflow-visible' : 'min-h-16'}`}>
                         <TrackWaveform
-                          peaks={track.peaks}
-                          duration={track.duration}
-                          timelineDuration={timelineDuration}
-                          playheadTime={mixTime}
+                          peaks={editing ? track.sourcePeaks : track.peaks}
+                          duration={editing ? track.sourceDuration : track.duration}
+                          timelineDuration={editing ? track.sourceDuration : timelineDuration}
+                          playheadTime={editing ? 0 : mixTime}
                           seekLabel={t.seekWaveform}
+                          editing={editing}
+                          trimStart={editStart}
+                          trimEnd={editEnd}
+                          startLabel={t.startHandle}
+                          endLabel={t.endHandle}
                           onSeek={(time) => void seekMix(time)}
+                          onTrim={moveTrackHandle}
                         />
                       </div>
                     </article>
@@ -1260,17 +1430,35 @@ function TrackWaveform({
   timelineDuration,
   playheadTime,
   seekLabel,
+  editing = false,
+  trimStart = 0,
+  trimEnd = 0,
+  startLabel,
+  endLabel,
   onSeek,
+  onTrim,
 }: {
   peaks: Float32Array
   duration: number
   timelineDuration: number
   playheadTime: number
   seekLabel: string
+  editing?: boolean
+  trimStart?: number
+  trimEnd?: number
+  startLabel?: string
+  endLabel?: string
   onSeek: (time: number) => void
+  onTrim?: (handle: Handle, time: number) => void
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
+  const dragRef = useRef<Handle | null>(null)
+  const durationRef = useRef(duration)
+  const onTrimRef = useRef(onTrim)
+
+  durationRef.current = duration
+  onTrimRef.current = onTrim
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -1279,11 +1467,13 @@ function TrackWaveform({
 
     const draw = () => {
       const contentRatio = timelineDuration > 0 ? Math.min(1, duration / timelineDuration) : 1
+      const startRatio = editing && duration > 0 ? trimStart / duration : 0
+      const endRatio = editing && duration > 0 ? trimEnd / duration : 1
       drawWaveform(canvas, peaks, {
-        startRatio: 0,
-        endRatio: 1,
-        playheadRatio: timelineDuration <= 0 ? null : Math.min(1, playheadTime / timelineDuration),
-        dimOutside: false,
+        startRatio,
+        endRatio,
+        playheadRatio: editing || timelineDuration <= 0 ? null : Math.min(1, playheadTime / timelineDuration),
+        dimOutside: editing,
         contentRatio,
       })
     }
@@ -1292,36 +1482,111 @@ function TrackWaveform({
     const observer = new ResizeObserver(draw)
     observer.observe(wrap)
     return () => observer.disconnect()
-  }, [peaks, duration, timelineDuration, playheadTime])
+  }, [peaks, duration, timelineDuration, playheadTime, editing, trimStart, trimEnd])
+
+  function timeFromClientX(clientX: number) {
+    const wrap = wrapRef.current
+    if (!wrap || durationRef.current <= 0) return 0
+    const rect = wrap.getBoundingClientRect()
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
+    return ratio * durationRef.current
+  }
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     const wrap = wrapRef.current
     if (!wrap || event.button !== 0 || timelineDuration <= 0) return
+    if (editing) return
     const rect = wrap.getBoundingClientRect()
     const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
     onSeek(ratio * timelineDuration)
   }
 
+  function onHandlePointerDown(handle: Handle, event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!editing) return
+    event.preventDefault()
+    event.stopPropagation()
+    dragRef.current = handle
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  function onHandlePointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
+    const handle = dragRef.current
+    if (!handle) return
+    onTrimRef.current?.(handle, timeFromClientX(event.clientX))
+  }
+
+  function onHandlePointerUp(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!dragRef.current) return
+    dragRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+  }
+
+  function onHandleKeyDown(handle: Handle, event: ReactKeyboardEvent<HTMLButtonElement>) {
+    if (!editing) return
+    const step = event.shiftKey ? 0.5 : 0.05
+    const current = handle === 'start' ? trimStart : trimEnd
+
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+      event.preventDefault()
+      onTrim?.(handle, current - step)
+      return
+    }
+    if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      onTrim?.(handle, current + step)
+    }
+  }
+
+  const startRatio = duration > 0 ? trimStart / duration : 0
+  const endRatio = duration > 0 ? trimEnd / duration : 1
+
   return (
     <div
       ref={wrapRef}
-      role="slider"
-      aria-label={seekLabel}
-      aria-valuemin={0}
-      aria-valuemax={timelineDuration}
-      aria-valuenow={Number(playheadTime.toFixed(2))}
-      tabIndex={0}
+      role={editing ? undefined : 'slider'}
+      aria-label={editing ? undefined : seekLabel}
+      aria-valuemin={editing ? undefined : 0}
+      aria-valuemax={editing ? undefined : timelineDuration}
+      aria-valuenow={editing ? undefined : Number(playheadTime.toFixed(2))}
+      tabIndex={editing ? undefined : 0}
       onPointerDown={onPointerDown}
-      className="absolute inset-0 cursor-pointer overflow-hidden"
+      className={`absolute inset-0 ${editing ? 'overflow-visible' : 'cursor-pointer overflow-hidden'}`}
     >
-      {guideMarks(timelineDuration).map((mark) => (
-        <span
-          key={mark.n}
-          className={`pointer-events-none absolute top-0 h-full w-px ${mark.n === 1 || (mark.n - 1) % GUIDE_BEATS === 0 ? 'bg-ink/15' : 'bg-ink/8'}`}
-          style={{ left: `${mark.ratio * 100}%` }}
-        />
-      ))}
+      {!editing &&
+        guideMarks(timelineDuration).map((mark) => (
+          <span
+            key={mark.n}
+            className={`pointer-events-none absolute top-0 h-full w-px ${mark.n === 1 || (mark.n - 1) % GUIDE_BEATS === 0 ? 'bg-ink/15' : 'bg-ink/8'}`}
+            style={{ left: `${mark.ratio * 100}%` }}
+          />
+        ))}
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
+      {editing && startLabel && endLabel && (
+        <>
+          <TrimHandle
+            label={startLabel}
+            ratio={startRatio}
+            value={trimStart}
+            duration={duration}
+            onPointerDown={(event) => onHandlePointerDown('start', event)}
+            onPointerMove={onHandlePointerMove}
+            onPointerUp={onHandlePointerUp}
+            onKeyDown={(event) => onHandleKeyDown('start', event)}
+          />
+          <TrimHandle
+            label={endLabel}
+            ratio={endRatio}
+            value={trimEnd}
+            duration={duration}
+            onPointerDown={(event) => onHandlePointerDown('end', event)}
+            onPointerMove={onHandlePointerMove}
+            onPointerUp={onHandlePointerUp}
+            onKeyDown={(event) => onHandleKeyDown('end', event)}
+          />
+        </>
+      )}
     </div>
   )
 }
@@ -1469,8 +1734,7 @@ function playBuffer(
   gain.connect(ctx.destination)
   source.onended = onEnded
   const startAt = Math.min(Math.max(0, offset), Math.max(0, track.buffer.duration - 0.01))
-  const length = Math.max(0.01, track.buffer.duration - startAt)
-  source.start(0, startAt, length)
+  source.start(0, startAt)
   return { id: track.id, source, gain }
 }
 
