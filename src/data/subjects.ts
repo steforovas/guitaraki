@@ -1,10 +1,18 @@
 import type { LocalizedString } from '../i18n/messages'
 
+export type SubjectTopic = {
+  id: string
+  title: LocalizedString
+  body: LocalizedString
+  relatedTags: string[]
+}
+
 export type Subject = {
   id: string
   title: LocalizedString
   body: LocalizedString
   relatedTags: string[]
+  topics?: SubjectTopic[]
 }
 
 export const subjects: Subject[] = [
@@ -45,16 +53,36 @@ export const subjects: Subject[] = [
     relatedTags: [],
   },
   {
-    id: 'major-minor-scales',
-    title: { en: 'Major / Minor scales', el: 'Κλίμακες Ματζόρε / Μινόρε' },
+    id: 'scales',
+    title: { en: 'Scales', el: 'Κλίμακες' },
     body: { en: '', el: '' },
     relatedTags: [],
-  },
-  {
-    id: 'pentatonic',
-    title: { en: 'Pentatonic', el: 'Πεντατονική' },
-    body: { en: '', el: '' },
-    relatedTags: ['pentatonic'],
+    topics: [
+      {
+        id: 'major',
+        title: { en: 'Major', el: 'Ματζόρε' },
+        body: { en: '', el: '' },
+        relatedTags: [],
+      },
+      {
+        id: 'minor',
+        title: { en: 'Minor', el: 'Μινόρε' },
+        body: { en: '', el: '' },
+        relatedTags: ['minor'],
+      },
+      {
+        id: 'pentatonic',
+        title: { en: 'Pentatonic', el: 'Πεντατονική' },
+        body: { en: '', el: '' },
+        relatedTags: ['pentatonic'],
+      },
+      {
+        id: 'chromatic',
+        title: { en: 'Chromatic', el: 'Χρωματική' },
+        body: { en: '', el: '' },
+        relatedTags: ['chromatic'],
+      },
+    ],
   },
   {
     id: 'chords',

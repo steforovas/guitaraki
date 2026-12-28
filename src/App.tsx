@@ -21,6 +21,7 @@ function App() {
           <Route path="/" element={<Navigate to="/practice" replace />} />
           <Route path="/theory" element={<TheoryView />} />
           <Route path="/theory/:subjectId" element={<TheoryView />} />
+          <Route path="/theory/:subjectId/:topicId" element={<TheoryView />} />
           <Route path="/practice" element={<PracticeView />} />
           <Route path="/tools" element={<ToolsView />} />
           <Route path="*" element={<Navigate to="/practice" replace />} />
