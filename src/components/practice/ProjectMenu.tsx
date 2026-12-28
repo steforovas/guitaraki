@@ -3,14 +3,20 @@ import { MoreIcon } from '../icons'
 
 export function ProjectMenu({
   label,
+  exportLabel,
   deleteLabel,
   disabled,
+  exportDisabled,
+  onExport,
   onDelete,
 }: {
   label: string
+  exportLabel: string
   deleteLabel: string
   disabled?: boolean
-  onDelete: () => void
+  exportDisabled?: boolean
+  onExport: () => void
+  onDelete?: () => void
 }) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -57,14 +63,29 @@ export function ProjectMenu({
           <button
             type="button"
             role="menuitem"
+            disabled={exportDisabled}
             onClick={() => {
+              if (exportDisabled) return
               setOpen(false)
-              onDelete()
+              onExport()
             }}
-            className="block w-full px-3 py-1.5 text-left text-sm text-ink hover:bg-sand"
+            className="block w-full px-3 py-1.5 text-left text-sm text-ink hover:bg-sand disabled:opacity-40"
           >
-            {deleteLabel}
+            {exportLabel}
           </button>
+          {onDelete && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                onDelete()
+              }}
+              className="block w-full px-3 py-1.5 text-left text-sm text-ink hover:bg-sand"
+            >
+              {deleteLabel}
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -35,7 +35,6 @@ import {
   CheckIcon,
   CloseIcon,
   EditIcon,
-  ExportIcon,
   LoopIcon,
   MuteIcon,
   PauseIcon,
@@ -1546,15 +1545,6 @@ export function CreateBackingView() {
             </button>
             <button
               type="button"
-              onClick={() => void exportMix()}
-              disabled={saving || tracks.every((track) => track.muted)}
-              aria-label={t.exportMix}
-              className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 disabled:opacity-40"
-            >
-              <ExportIcon />
-            </button>
-            <button
-              type="button"
               onClick={() => void onSave()}
               disabled={saving || deleting || loadingProject || phase === 'recording' || phase === 'decoding' || tracks.length === 0}
               className="ml-1 inline-flex items-center gap-2 rounded-full border border-line bg-sand px-3 py-1.5 text-sm text-ink transition-colors hover:border-ink/30 disabled:opacity-40"
@@ -1562,17 +1552,22 @@ export function CreateBackingView() {
               {saving && <span className="size-3.5 animate-spin rounded-full border-2 border-line border-t-ink" aria-hidden="true" />}
               {saving ? t.savingProject : t.saveProject}
             </button>
-            {projectId && (
-              <ProjectMenu
-                label={t.projectMenu}
-                deleteLabel={t.deleteProject}
-                disabled={saving || deleting}
-                onDelete={() => {
-                  setDeleteError(null)
-                  setDeleteOpen(true)
-                }}
-              />
-            )}
+            <ProjectMenu
+              label={t.projectMenu}
+              exportLabel={t.exportMix}
+              deleteLabel={t.deleteProject}
+              disabled={saving || deleting}
+              exportDisabled={tracks.every((track) => track.muted)}
+              onExport={() => void exportMix()}
+              onDelete={
+                projectId
+                  ? () => {
+                      setDeleteError(null)
+                      setDeleteOpen(true)
+                    }
+                  : undefined
+              }
+            />
           </div>
           {saveError && (
             <p className="mt-2 text-sm text-clay" role="alert">

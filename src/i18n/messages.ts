@@ -220,7 +220,7 @@ export const messages = {
     pauseAll: 'Παύση',
     goToStart: 'Στην αρχή',
     loop: 'Επανάληψη',
-    exportMix: 'Εξαγωγή',
+    exportMix: 'Κατέβασμα',
     saveProject: 'Αποθήκευση',
     savingProject: 'Αποθήκευση',
     savedProject: 'Αποθηκεύτηκε',
