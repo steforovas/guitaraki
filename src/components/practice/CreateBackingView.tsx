@@ -5,8 +5,11 @@ import { formatTime } from '../../lib/format'
 import {
   clampSelection,
   decodeRecording,
+  downloadBlob,
+  encodeWav,
   isRecordingSupported,
   mapRecordError,
+  mixTracks,
   peakFromAnalyser,
   peaksFromBuffer,
   pickRecorderMimeType,
@@ -19,6 +22,7 @@ import {
   CheckIcon,
   CloseIcon,
   EditIcon,
+  ExportIcon,
   LoopIcon,
   MuteIcon,
   PauseIcon,
@@ -728,6 +732,15 @@ export function CreateBackingView() {
     await startPlayAll(cueOffset(timeline))
   }
 
+  async function exportMix() {
+    const current = tracksRef.current
+    if (current.every((track) => track.muted)) return
+
+    const mixed = await mixTracks(current)
+    if (!mixed) return
+    downloadBlob(encodeWav(mixed), 'guitaraki-backing.wav')
+  }
+
   async function goToStart() {
     const current = tracksRef.current
     if (current.length === 0) return
@@ -1132,6 +1145,15 @@ export function CreateBackingView() {
               }`}
             >
               <LoopIcon />
+            </button>
+            <button
+              type="button"
+              onClick={() => void exportMix()}
+              disabled={tracks.every((track) => track.muted)}
+              aria-label={t.exportMix}
+              className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 disabled:opacity-40"
+            >
+              <ExportIcon />
             </button>
           </div>
           <div className="flex flex-col">

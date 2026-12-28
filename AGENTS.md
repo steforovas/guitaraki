@@ -20,7 +20,7 @@ A simple way to learn music. React + Vite + TypeScript. Bilingual English / Gree
 | **Theory** | Lessons / subjects (left list + right article on desktop). Greek: Θεωρία. |
 | **Practice** | Song grid with filters, then song detail / player. Greek: Εξάσκηση. |
 | **Create** | Practice subpage to record, trim, and stack backing-track takes. Route: `/practice/create`. Entry: **Create your own** on the Practice list. Greek: Φτιάξε το δικό σου. |
-| **Action buttons** | The Create-page mix controls above the track lanes: start (play/pause all), go to beginning, and loop. |
+| **Action buttons** | The Create-page mix controls above the track lanes: start (play/pause all), go to beginning, loop, and export. |
 | **Tools** | Main-switch tab for the tuner and metronome. Route: `/tools`. Greek: Εργαλεία. Code: `ToolsView`. |
 | **Subject** | A Theory lesson (`src/data/subjects.ts`), e.g. Tuning / Κούρδισμα. |
 | **Song** | A Practice catalog card (`src/data/songs.ts`) with title, description, tags. |
