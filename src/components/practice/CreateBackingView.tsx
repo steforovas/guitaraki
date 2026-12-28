@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { Link } from 'react-router'
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { Link, useBeforeUnload, useBlocker } from 'react-router'
 import { useLocale } from '../../i18n/locale'
 import { formatTime } from '../../lib/format'
 import {
@@ -18,10 +18,12 @@ import {
   BackIcon,
   CheckIcon,
   CloseIcon,
+  LoopIcon,
   MuteIcon,
   PauseIcon,
   PlayIcon,
   RecordIcon,
+  SkipStartIcon,
   StopIcon,
 } from '../icons'
 
@@ -65,6 +67,7 @@ export function CreateBackingView() {
   const [tracks, setTracks] = useState<SessionTrack[]>([])
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null)
   const [playingAll, setPlayingAll] = useState(false)
+  const [mixLoop, setMixLoop] = useState(false)
   const [mixClock, setMixClock] = useState(0)
   const [mixTime, setMixTime] = useState(0)
   const [mixCued, setMixCued] = useState(false)
@@ -89,6 +92,7 @@ export function CreateBackingView() {
   const playheadRef = useRef(0)
   const mixTimeRef = useRef(0)
   const mixCuedRef = useRef(false)
+  const mixLoopRef = useRef(false)
   const mixOffsetRef = useRef(0)
   const dragRef = useRef<Handle | null>(null)
   const mountedRef = useRef(true)
@@ -99,6 +103,28 @@ export function CreateBackingView() {
   const phaseRef = useRef(phase)
   const startRecordingRef = useRef<() => Promise<void>>(async () => {})
   const stopRecordingRef = useRef<() => void>(() => {})
+  const startPlayAllRef = useRef<(offset: number) => Promise<void>>(async () => {})
+  const startTrackPlayRef = useRef<(track: SessionTrack, offset: number) => Promise<void>>(async () => {})
+  const leaveOpenRef = useRef(false)
+
+  const hasUnsaved = tracks.length > 0 || phase !== 'idle'
+  const blocker = useBlocker(
+    useCallback(
+      ({ currentLocation, nextLocation }) =>
+        hasUnsaved && currentLocation.pathname !== nextLocation.pathname,
+      [hasUnsaved],
+    ),
+  )
+
+  useBeforeUnload(
+    useCallback(
+      (event) => {
+        if (!hasUnsaved) return
+        event.preventDefault()
+      },
+      [hasUnsaved],
+    ),
+  )
 
   useEffect(() => {
     startRef.current = start
@@ -123,12 +149,22 @@ export function CreateBackingView() {
   }, [mixCued])
 
   useEffect(() => {
+    mixLoopRef.current = mixLoop
+  }, [mixLoop])
+
+  useEffect(() => {
     phaseRef.current = phase
   }, [phase])
 
   useEffect(() => {
+    leaveOpenRef.current = blocker.state === 'blocked'
+  }, [blocker.state])
+
+  useEffect(() => {
     startRecordingRef.current = startRecording
     stopRecordingRef.current = stopRecording
+    startPlayAllRef.current = startPlayAll
+    startTrackPlayRef.current = startTrackPlay
   })
 
   useEffect(() => {
@@ -231,6 +267,7 @@ export function CreateBackingView() {
     function onKey(event: KeyboardEvent) {
       if (event.code !== 'Space' && event.key !== ' ') return
       if (event.repeat) return
+      if (leaveOpenRef.current) return
 
       const target = event.target
       if (target instanceof HTMLElement) {
@@ -555,6 +592,10 @@ export function CreateBackingView() {
       () => {
         if (!trackVoicesRef.current.some((item) => item.source === voice.source)) return
         trackVoicesRef.current = []
+        if (mixLoopRef.current) {
+          void startTrackPlayRef.current(live, 0)
+          return
+        }
         setPlayingTrackId(null)
         clearMixCue()
       },
@@ -599,6 +640,10 @@ export function CreateBackingView() {
           playAllRemainingRef.current -= 1
           if (playAllRemainingRef.current > 0) return
           trackVoicesRef.current = []
+          if (mixLoopRef.current) {
+            void startPlayAllRef.current(0)
+            return
+          }
           setPlayingAll(false)
           clearMixCue()
         },
@@ -637,6 +682,26 @@ export function CreateBackingView() {
 
     const timeline = Math.max(...current.map((track) => track.duration), 0)
     await startPlayAll(cueOffset(timeline))
+  }
+
+  async function goToStart() {
+    const current = tracksRef.current
+    if (current.length === 0) return
+
+    mixTimeRef.current = 0
+    mixCuedRef.current = true
+    setMixTime(0)
+    setMixCued(true)
+
+    if (playingAll) {
+      await startPlayAll(0)
+      return
+    }
+
+    if (!playingTrackId) return
+    const track = current.find((item) => item.id === playingTrackId)
+    if (!track) return
+    await startTrackPlay(track, 0)
   }
 
   async function seekMix(time: number) {
@@ -916,8 +981,7 @@ export function CreateBackingView() {
 
       {tracks.length > 0 && (
         <section className="mt-6">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-xs font-medium tracking-[0.18em] text-clay uppercase">{t.tracks}</h2>
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => void togglePlayAll()}
@@ -925,6 +989,25 @@ export function CreateBackingView() {
               className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
             >
               {playingAll ? <PauseIcon /> : <PlayIcon />}
+            </button>
+            <button
+              type="button"
+              onClick={() => void goToStart()}
+              aria-label={t.goToStart}
+              className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30"
+            >
+              <SkipStartIcon />
+            </button>
+            <button
+              type="button"
+              onClick={() => setMixLoop((current) => !current)}
+              aria-pressed={mixLoop}
+              aria-label={t.loop}
+              className={`grid size-9 shrink-0 place-items-center rounded-full transition-colors ${
+                mixLoop ? 'bg-ink text-paper' : 'border border-line bg-sand text-ink hover:border-ink/30'
+              }`}
+            >
+              <LoopIcon />
             </button>
           </div>
           <div className="flex flex-col">
@@ -995,6 +1078,87 @@ export function CreateBackingView() {
           </div>
         </section>
       )}
+
+      {blocker.state === 'blocked' && (
+        <LeaveWarning
+          title={t.leaveTitle}
+          body={t.leaveBody}
+          stayLabel={t.leaveStay}
+          leaveLabel={t.leaveLeave}
+          onStay={() => blocker.reset()}
+          onLeave={() => blocker.proceed()}
+        />
+      )}
+    </div>
+  )
+}
+
+function LeaveWarning({
+  title,
+  body,
+  stayLabel,
+  leaveLabel,
+  onStay,
+  onLeave,
+}: {
+  title: string
+  body: string
+  stayLabel: string
+  leaveLabel: string
+  onStay: () => void
+  onLeave: () => void
+}) {
+  const stayRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    stayRef.current?.focus()
+  }, [])
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      onStay()
+    }
+
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onStay])
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/25 px-5">
+      <button type="button" tabIndex={-1} aria-hidden="true" className="absolute inset-0 cursor-default" onClick={onStay} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="leave-title"
+        aria-describedby="leave-body"
+        className="relative w-full max-w-sm rounded-lg border border-line/70 bg-paper p-5 shadow-sm"
+      >
+        <h2 id="leave-title" className="font-display text-xl leading-tight font-semibold text-ink">
+          {title}
+        </h2>
+        <p id="leave-body" className="mt-2 text-sm leading-relaxed text-ink/65">
+          {body}
+        </p>
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            ref={stayRef}
+            type="button"
+            onClick={onStay}
+            className="rounded-full bg-ink px-4 py-2 text-sm text-paper transition-colors hover:bg-clay"
+          >
+            {stayLabel}
+          </button>
+          <button
+            type="button"
+            onClick={onLeave}
+            className="rounded-full border border-line bg-sand px-4 py-2 text-sm text-ink transition-colors hover:border-ink/30"
+          >
+            {leaveLabel}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

@@ -99,6 +99,38 @@ export function MuteIcon() {
   )
 }
 
+export function SkipStartIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+      <rect x="2.4" y="3" width="1.7" height="8" rx="0.4" fill="currentColor" />
+      <path d="M11.6 3.2v7.6L5.2 7l6.4-3.8z" fill="currentColor" />
+    </svg>
+  )
+}
+
+export function LoopIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+      <path
+        d="M4.1 5.4A3.3 3.3 0 0 1 10.4 6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+      />
+      <path d="M9.3 3.5h2.6v2.6" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M9.9 8.6A3.3 3.3 0 0 1 3.6 8"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+      />
+      <path d="M4.7 10.5H2.1V7.9" fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 export function BackIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
