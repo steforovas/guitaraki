@@ -835,7 +835,7 @@ export function CreateBackingView() {
               {playingAll ? <PauseIcon /> : <PlayIcon />}
             </button>
           </div>
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col">
             <TimelineHeader
               timelineDuration={Math.max(...tracks.map((item) => item.duration), 0.01)}
               playheadTime={mixTime}
@@ -843,15 +843,15 @@ export function CreateBackingView() {
               playheadLabel={t.globalPlayhead}
               onSeek={(time) => void seekMix(time)}
             />
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col">
               {tracks.map((track, index) => {
                 const label = t.trackLabel.replace('{n}', String(index + 1))
                 const active = playingTrackId === track.id
                 const timelineDuration = Math.max(...tracks.map((item) => item.duration), 0.01)
                 return (
                   <li key={track.id}>
-                    <article className="flex items-center gap-3 rounded-md border border-line bg-paper p-3 sm:gap-4 sm:p-4">
-                      <div className="flex w-36 shrink-0 items-center gap-2 sm:w-44 sm:gap-3">
+                    <article className="flex items-stretch gap-3 px-3 sm:gap-4 sm:px-4">
+                      <div className="my-1 flex w-36 shrink-0 items-center gap-2 rounded-md bg-paper px-2 py-2 sm:w-44 sm:gap-3 sm:px-3">
                         <button
                           type="button"
                           onClick={() => void toggleTrackPlay(track)}
@@ -865,7 +865,7 @@ export function CreateBackingView() {
                           <p className="mt-1 text-xs text-ink/50">{formatTime(track.duration)}</p>
                         </div>
                       </div>
-                      <div className="min-w-0 flex-1">
+                      <div className="relative min-h-16 min-w-0 flex-1 self-stretch">
                         <TrackWaveform
                           peaks={track.peaks}
                           duration={track.duration}
@@ -957,7 +957,7 @@ function TimelineHeader({
             )
           })}
         </div>
-        <div className="relative mt-1 h-7 overflow-visible rounded-md bg-sand">
+        <div className="relative mt-1 h-3 overflow-visible">
           {marks.map((mark) => (
             <span
               key={`tick-${mark.n}`}
@@ -1036,7 +1036,7 @@ function TrackWaveform({
       aria-valuenow={Number(playheadTime.toFixed(2))}
       tabIndex={0}
       onPointerDown={onPointerDown}
-      className="relative h-16 cursor-pointer overflow-hidden rounded-md bg-sand"
+      className="absolute inset-0 cursor-pointer overflow-hidden"
     >
       {guideMarks(timelineDuration).map((mark) => (
         <span
@@ -1045,7 +1045,7 @@ function TrackWaveform({
           style={{ left: `${mark.ratio * 100}%` }}
         />
       ))}
-      <canvas ref={canvasRef} className="relative block h-full w-full" />
+      <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </div>
   )
 }
