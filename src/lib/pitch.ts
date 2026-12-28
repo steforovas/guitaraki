@@ -50,6 +50,10 @@ export function readingFromFreq(freq: number): PitchReading {
   }
 }
 
+export function freqFromMidi(midi: number) {
+  return 440 * 2 ** ((midi - 69) / 12)
+}
+
 export function detectPitch(samples: Float32Array, sampleRate: number) {
   if (rms(samples) < RMS_GATE) return null
 

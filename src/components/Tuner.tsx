@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
+import { tunings } from '../data/tunings'
+import { pick } from '../i18n/messages'
 import { useLocale } from '../i18n/locale'
 import {
   detectPitch,
+  freqFromMidi,
   IN_TUNE_CENTS,
   isMicSupported,
   readingFromFreq,
   TUNER_FFT_SIZE,
   type PitchReading,
 } from '../lib/pitch'
+import { pluckBuffer } from '../lib/pluck'
 import { mapRecordError, stopStream, type RecordError } from '../lib/recorder'
 import { PlayIcon, StopIcon } from './icons'
 
@@ -15,12 +19,14 @@ const HISTORY = 5
 const HOLD_MISSES = 6
 const NEEDLE_CENTS = 50
 const DETECT_EVERY = 3
+const TONE_SEC = 1.8
 
 export function Tuner() {
-  const { t } = useLocale()
+  const { locale, t } = useLocale()
   const [listening, setListening] = useState(false)
   const [reading, setReading] = useState<PitchReading | null>(null)
   const [error, setError] = useState<RecordError | null>(null)
+  const [playingNote, setPlayingNote] = useState<string | null>(null)
 
   const listeningRef = useRef(false)
   const ctxRef = useRef<AudioContext | null>(null)
@@ -31,9 +37,14 @@ export function Tuner() {
   const historyRef = useRef<number[]>([])
   const missesRef = useRef(0)
   const frameRef = useRef(0)
+  const sourceRef = useRef<AudioBufferSourceNode | null>(null)
+  const gainRef = useRef<GainNode | null>(null)
+  const toneTimerRef = useRef<number | null>(null)
+  const tonePlayingRef = useRef(false)
 
   useEffect(() => {
     return () => {
+      stopTone()
       releaseMic()
       void ctxRef.current?.close()
     }
@@ -67,7 +78,7 @@ export function Tuner() {
     frameRef.current += 1
     if (frameRef.current % DETECT_EVERY === 0) {
       analyser.getFloatTimeDomainData(samples)
-      const freq = detectPitch(samples, ctx.sampleRate)
+      const freq = tonePlayingRef.current ? null : detectPitch(samples, ctx.sampleRate)
 
       if (freq) {
         const history = historyRef.current
@@ -137,6 +148,49 @@ export function Tuner() {
     void startListening()
   }
 
+  function stopTone() {
+    tonePlayingRef.current = false
+    if (toneTimerRef.current !== null) {
+      window.clearTimeout(toneTimerRef.current)
+      toneTimerRef.current = null
+    }
+    try {
+      sourceRef.current?.stop()
+    } catch {
+      // source may already have stopped
+    }
+    sourceRef.current?.disconnect()
+    gainRef.current?.disconnect()
+    sourceRef.current = null
+    gainRef.current = null
+  }
+
+  async function playNote(id: string, midi: number) {
+    const ctx = ctxRef.current ?? new AudioContext()
+    ctxRef.current = ctx
+    if (ctx.state === 'suspended') await ctx.resume()
+    if (ctx.state !== 'running') return
+
+    stopTone()
+
+    const source = ctx.createBufferSource()
+    const gain = ctx.createGain()
+    source.buffer = pluckBuffer(ctx, freqFromMidi(midi), TONE_SEC)
+    gain.gain.value = 1
+    source.connect(gain)
+    gain.connect(ctx.destination)
+    source.start()
+    sourceRef.current = source
+    gainRef.current = gain
+    tonePlayingRef.current = true
+    setPlayingNote(id)
+    toneTimerRef.current = window.setTimeout(() => {
+      toneTimerRef.current = null
+      tonePlayingRef.current = false
+      setPlayingNote(null)
+    }, TONE_SEC * 1000)
+  }
+
   const cents = reading ? reading.cents : 0
   const inTune = Boolean(reading && Math.abs(cents) <= IN_TUNE_CENTS)
   const needle = Math.max(-1, Math.min(1, cents / NEEDLE_CENTS))
@@ -144,7 +198,7 @@ export function Tuner() {
 
   return (
     <div>
-      <section className="flex w-full items-center rounded-md border border-line bg-paper px-5 py-4 sm:px-8 sm:py-5">
+      <section className="w-full rounded-md border border-line bg-paper px-5 py-4 sm:px-8 sm:py-5">
         <div className="flex w-full items-center gap-4 sm:gap-5">
           <button
             type="button"
@@ -180,6 +234,45 @@ export function Tuner() {
               )}
             </div>
           </div>
+        </div>
+
+        <div className="mt-5 border-t border-line pt-4">
+          <ul className="flex flex-col gap-4">
+            {tunings.map((tuning) => (
+              <li key={tuning.id}>
+                <p className="mb-2 text-xs font-medium tracking-[0.18em] text-clay uppercase">
+                  {pick(locale, tuning.title)}
+                </p>
+                <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
+                  {tuning.notes.map((item, index) => {
+                    const id = `${tuning.id}-${index}`
+                    const stringNumber = tuning.notes.length - index
+                    const active = playingNote === id
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => void playNote(id, item.midi)}
+                        aria-label={t.playTuningNote.replace('{note}', item.note).replace('{string}', String(stringNumber))}
+                        className={`flex flex-col items-center rounded-md px-1 py-2.5 transition-colors ${
+                          active ? 'bg-ink text-paper' : 'bg-sand text-ink hover:bg-line/70'
+                        }`}
+                      >
+                        <span className="font-display text-lg leading-none font-semibold">{item.note}</span>
+                        <span
+                          className={`mt-1.5 grid size-5 place-items-center rounded-full border text-[11px] leading-none ${
+                            active ? 'border-paper/45 text-paper' : 'border-ink/20 text-ink/55'
+                          }`}
+                        >
+                          {stringNumber}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
