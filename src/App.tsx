@@ -1,16 +1,30 @@
-import { useState } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { AppShell, type Mode } from './components/AppShell'
 import { PracticeView } from './components/practice/PracticeView'
 import { TheoryView } from './components/theory/TheoryView'
 import { ToolsView } from './components/tools/ToolsView'
 
+function modeFromPath(pathname: string): Mode {
+  if (pathname.startsWith('/theory')) return 'theory'
+  if (pathname.startsWith('/tools')) return 'tools'
+  return 'practice'
+}
+
 function App() {
-  const [mode, setMode] = useState<Mode>('practice')
+  const { pathname } = useLocation()
+  const mode = modeFromPath(pathname)
 
   return (
-    <AppShell mode={mode} onModeChange={setMode}>
+    <AppShell mode={mode}>
       <div key={mode} className="animate-fade-in">
-        {mode === 'theory' ? <TheoryView /> : mode === 'tools' ? <ToolsView /> : <PracticeView />}
+        <Routes>
+          <Route path="/" element={<Navigate to="/practice" replace />} />
+          <Route path="/theory" element={<TheoryView />} />
+          <Route path="/theory/:subjectId" element={<TheoryView />} />
+          <Route path="/practice" element={<PracticeView />} />
+          <Route path="/tools" element={<ToolsView />} />
+          <Route path="*" element={<Navigate to="/practice" replace />} />
+        </Routes>
       </div>
     </AppShell>
   )

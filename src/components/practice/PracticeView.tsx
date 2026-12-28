@@ -24,7 +24,7 @@ export function PracticeView() {
         </div>
       ) : (
         <div className="animate-fade-in">
-          <header className="mb-6">
+          <header className="mb-6 md:mb-8">
             <h1 className="font-display text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl">
               {t.songs}
             </h1>

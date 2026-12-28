@@ -9,7 +9,7 @@ export type Subject = {
 
 export const subjects: Subject[] = [
   {
-    id: 'kourdisma',
+    id: 'tuning',
     title: { en: 'Tuning', el: 'Κούρδισμα' },
     body: { en: '', el: '' },
     relatedTags: [],
@@ -21,49 +21,49 @@ export const subjects: Subject[] = [
     relatedTags: [],
   },
   {
-    id: 'kithara',
+    id: 'guitar',
     title: { en: 'Guitar', el: 'Κιθάρα' },
     body: { en: '', el: '' },
     relatedTags: [],
   },
   {
-    id: 'stasi',
+    id: 'body-posture',
     title: { en: 'Body posture', el: 'Στάση του σώματος' },
     body: { en: '', el: '' },
     relatedTags: [],
   },
   {
-    id: 'dexi-xeri',
+    id: 'right-hand',
     title: { en: 'Right hand', el: 'Δεξί χέρι' },
     body: { en: '', el: '' },
     relatedTags: [],
   },
   {
-    id: 'aristero-xeri',
+    id: 'left-hand',
     title: { en: 'Left hand', el: 'Αριστερό χέρι' },
     body: { en: '', el: '' },
     relatedTags: [],
   },
   {
-    id: 'klimakes',
+    id: 'major-minor-scales',
     title: { en: 'Major / Minor scales', el: 'Κλίμακες Ματζόρε / Μινόρε' },
     body: { en: '', el: '' },
     relatedTags: [],
   },
   {
-    id: 'pentatoniki',
+    id: 'pentatonic',
     title: { en: 'Pentatonic', el: 'Πεντατονική' },
     body: { en: '', el: '' },
     relatedTags: ['pentatonic'],
   },
   {
-    id: 'sygxordies',
+    id: 'chords',
     title: { en: 'Chords', el: 'Συγχορδίες' },
     body: { en: '', el: '' },
     relatedTags: [],
   },
   {
-    id: 'enallaktika-kourdismata',
+    id: 'alternate-tunings',
     title: { en: 'Alternate tunings', el: 'Εναλλακτικά κουρδίσματα' },
     body: { en: '', el: '' },
     relatedTags: [],

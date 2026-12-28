@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Link, Navigate, useParams } from 'react-router'
 import { subjects } from '../../data/subjects'
 import { pick } from '../../i18n/messages'
 import { useLocale } from '../../i18n/locale'
@@ -6,14 +6,13 @@ import { BackIcon } from '../icons'
 
 export function TheoryView() {
   const { locale, t } = useLocale()
-  const [selectedId, setSelectedId] = useState(subjects[0]?.id ?? null)
-  const [mobileOpen, setMobileOpen] = useState(false)
-  const selected = subjects.find((subject) => subject.id === selectedId) ?? subjects[0]
+  const { subjectId } = useParams()
+  const requested = subjectId ? subjects.find((subject) => subject.id === subjectId) : undefined
 
-  function selectSubject(id: string) {
-    setSelectedId(id)
-    setMobileOpen(true)
-  }
+  if (subjectId && !requested) return <Navigate to="/theory" replace />
+
+  const selected = requested ?? subjects[0]
+  const mobileOpen = Boolean(subjectId)
 
   return (
     <div className="animate-fade-in">
@@ -31,10 +30,9 @@ export function TheoryView() {
                 const active = subject.id === selected?.id
                 return (
                   <li key={subject.id}>
-                    <button
-                      type="button"
-                      onClick={() => selectSubject(subject.id)}
-                      className={`w-full rounded-md px-3 py-3 text-left transition-colors ${
+                    <Link
+                      to={`/theory/${subject.id}`}
+                      className={`block w-full rounded-md px-3 py-3 text-left transition-colors ${
                         active
                           ? 'bg-ink text-paper'
                           : 'bg-paper text-ink hover:bg-line/70 md:bg-transparent md:hover:bg-paper'
@@ -43,7 +41,7 @@ export function TheoryView() {
                       <span className="font-display text-lg leading-tight font-semibold">
                         {pick(locale, subject.title)}
                       </span>
-                    </button>
+                    </Link>
                   </li>
                 )
               })}
@@ -57,14 +55,13 @@ export function TheoryView() {
           }`}
         >
           {mobileOpen && (
-            <button
-              type="button"
-              onClick={() => setMobileOpen(false)}
+            <Link
+              to="/theory"
               className="mb-4 inline-flex items-center gap-1.5 text-sm text-ink/70 transition-colors hover:text-ink md:hidden"
             >
               <BackIcon />
               {t.subjects}
-            </button>
+            </Link>
           )}
           {selected && (
             <div key={`${selected.id}-${locale}`} className="animate-fade-in">

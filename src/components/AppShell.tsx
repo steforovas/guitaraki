@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { NavLink } from 'react-router'
 import { useLocale } from '../i18n/locale'
 import type { Locale } from '../i18n/messages'
 import { ToolsIcon } from './icons'
@@ -7,11 +8,10 @@ export type Mode = 'theory' | 'practice' | 'tools'
 
 type AppShellProps = {
   mode: Mode
-  onModeChange: (mode: Mode) => void
   children: ReactNode
 }
 
-export function AppShell({ mode, onModeChange, children }: AppShellProps) {
+export function AppShell({ mode, children }: AppShellProps) {
   const { locale, setLocale, t } = useLocale()
 
   return (
@@ -19,7 +19,7 @@ export function AppShell({ mode, onModeChange, children }: AppShellProps) {
       <header className="relative border-b border-line/70 bg-sand/70 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:py-5 md:pr-28 min-[84rem]:pr-5">
           <p className="font-display text-xl leading-none font-semibold tracking-tight text-ink">guitaraki</p>
-          <MainSwitch mode={mode} onModeChange={onModeChange} className="hidden md:inline-flex" />
+          <MainSwitch mode={mode} className="hidden md:inline-flex" />
         </div>
         <div className="absolute top-1/2 right-5 z-10 -translate-y-1/2">
           <LanguageSwitch locale={locale} onLocaleChange={setLocale} label={t.language} />
@@ -32,7 +32,7 @@ export function AppShell({ mode, onModeChange, children }: AppShellProps) {
         aria-label={t.mainNav}
         className="fixed inset-x-0 bottom-0 z-20 border-t border-line/70 bg-sand/90 px-5 py-3 backdrop-blur-sm md:hidden"
       >
-        <MainSwitch mode={mode} onModeChange={onModeChange} className="mx-auto w-full max-w-sm" />
+        <MainSwitch mode={mode} className="mx-auto w-full max-w-sm" />
       </nav>
     </div>
   )
@@ -79,15 +79,7 @@ function LanguageSwitch({
   )
 }
 
-function MainSwitch({
-  mode,
-  onModeChange,
-  className,
-}: {
-  mode: Mode
-  onModeChange: (mode: Mode) => void
-  className?: string
-}) {
+function MainSwitch({ mode, className }: { mode: Mode; className?: string }) {
   const { t } = useLocale()
 
   return (
@@ -98,36 +90,32 @@ function MainSwitch({
           mode === 'tools' ? 'opacity-0' : mode === 'practice' ? 'translate-x-full' : 'translate-x-0'
         }`}
       />
-      <button
-        type="button"
-        onClick={() => onModeChange('theory')}
-        className={`px-3 py-2 text-base font-medium transition-colors duration-200 ${
+      <NavLink
+        to="/theory"
+        className={`inline-block px-3 py-2 text-base font-medium transition-colors duration-200 ${
           mode === 'theory' ? 'text-ink' : 'text-ink/45 hover:text-ink/75'
         }`}
       >
         {t.theory}
-      </button>
+      </NavLink>
       <div className="relative w-fit">
-        <button
-          type="button"
-          onClick={() => onModeChange('practice')}
-          className={`px-3 py-2 text-base font-medium transition-colors duration-200 ${
+        <NavLink
+          to="/practice"
+          className={`inline-block px-3 py-2 text-base font-medium transition-colors duration-200 ${
             mode === 'practice' ? 'text-ink' : 'text-ink/45 hover:text-ink/75'
           }`}
         >
           {t.practice}
-        </button>
-        <button
-          type="button"
+        </NavLink>
+        <NavLink
+          to="/tools"
           aria-label={t.tools}
-          aria-pressed={mode === 'tools'}
-          onClick={() => onModeChange('tools')}
           className={`absolute top-1/2 left-full -translate-y-1/2 p-1 transition-colors ${
             mode === 'tools' ? 'text-ink' : 'text-ink/45 hover:text-ink'
           }`}
         >
           <ToolsIcon />
-        </button>
+        </NavLink>
       </div>
     </div>
   )
