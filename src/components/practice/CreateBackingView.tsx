@@ -981,7 +981,7 @@ export function CreateBackingView() {
 
       {tracks.length > 0 && (
         <section className="mt-6">
-          <div className="flex items-center gap-1.5">
+          <div className="mb-1 flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => void togglePlayAll()}
@@ -1025,7 +1025,7 @@ export function CreateBackingView() {
                 const timelineDuration = Math.max(...tracks.map((item) => item.duration), 0.01)
                 return (
                   <li key={track.id}>
-                    <article className="flex items-stretch gap-3 px-3 sm:gap-4 sm:px-4">
+                    <article className="flex items-stretch gap-3 pr-3 sm:gap-4 sm:pr-4">
                       <div className="my-1 flex w-52 shrink-0 flex-col gap-2 rounded-md bg-paper px-2 py-2 sm:w-60 sm:px-3">
                         <p className="min-w-0 font-display text-sm leading-tight text-ink sm:text-base">{label}</p>
                         <div className="flex items-center gap-2">
@@ -1204,7 +1204,7 @@ function TimelineHeader({
   }
 
   return (
-    <div className="flex items-stretch gap-3 px-3 sm:gap-4 sm:px-4">
+    <div className="flex items-stretch gap-3 pr-3 sm:gap-4 sm:pr-4">
       <div className="w-52 shrink-0 sm:w-60" />
       <div
         ref={wrapRef}
