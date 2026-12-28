@@ -1,0 +1,602 @@
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { Link } from 'react-router'
+import { useLocale } from '../../i18n/locale'
+import { formatTime } from '../../lib/format'
+import {
+  clampSelection,
+  decodeRecording,
+  isRecordingSupported,
+  mapRecordError,
+  peakFromAnalyser,
+  peaksFromBuffer,
+  pickRecorderMimeType,
+  stopStream,
+  type RecordError,
+} from '../../lib/recorder'
+import { BackIcon, PauseIcon, PlayIcon, RecordIcon, StopIcon } from '../icons'
+
+type Phase = 'idle' | 'recording' | 'decoding' | 'review'
+type Handle = 'start' | 'end'
+
+const WAVE_BUCKETS = 640
+const ANALYSER_SIZE = 2048
+
+export function CreateBackingView() {
+  const { t } = useLocale()
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const wrapRef = useRef<HTMLDivElement>(null)
+
+  const [phase, setPhase] = useState<Phase>('idle')
+  const [error, setError] = useState<RecordError | null>(null)
+  const [elapsed, setElapsed] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const [start, setStart] = useState(0)
+  const [end, setEnd] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [playhead, setPlayhead] = useState(0)
+  const [peaks, setPeaks] = useState<Float32Array>(() => new Float32Array(0))
+
+  const phaseRef = useRef(phase)
+  const peaksRef = useRef<number[]>([])
+  const streamRef = useRef<MediaStream | null>(null)
+  const recorderRef = useRef<MediaRecorder | null>(null)
+  const chunksRef = useRef<Blob[]>([])
+  const ctxRef = useRef<AudioContext | null>(null)
+  const analyserRef = useRef<AnalyserNode | null>(null)
+  const samplesRef = useRef<Float32Array<ArrayBuffer> | null>(null)
+  const bufferRef = useRef<AudioBuffer | null>(null)
+  const sourceRef = useRef<AudioBufferSourceNode | null>(null)
+  const rafRef = useRef<number | null>(null)
+  const startedAtRef = useRef(0)
+  const startRef = useRef(0)
+  const endRef = useRef(0)
+  const durationRef = useRef(0)
+  const playStartedAtRef = useRef(0)
+  const playOffsetRef = useRef(0)
+  const dragRef = useRef<Handle | null>(null)
+  const mountedRef = useRef(true)
+  const drawRef = useRef<() => void>(() => {})
+
+  useEffect(() => {
+    phaseRef.current = phase
+  }, [phase])
+
+  useEffect(() => {
+    startRef.current = start
+    endRef.current = end
+    durationRef.current = duration
+  }, [start, end, duration])
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+      const source = sourceRef.current
+      if (source) {
+        source.onended = null
+        try {
+          source.stop()
+        } catch {
+          // already stopped
+        }
+      }
+      const recorder = recorderRef.current
+      if (recorder && recorder.state !== 'inactive') {
+        recorder.onstop = null
+        recorder.stop()
+      }
+      stopStream(streamRef.current)
+      void ctxRef.current?.close()
+    }
+  }, [])
+
+  useEffect(() => {
+    const wrap = wrapRef.current
+    if (!wrap) return
+
+    const observer = new ResizeObserver(() => drawRef.current())
+    observer.observe(wrap)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    drawRef.current = draw
+    draw()
+  })
+
+  function ensureContext() {
+    const ctx = ctxRef.current ?? new AudioContext()
+    ctxRef.current = ctx
+    return ctx
+  }
+
+  function stopLiveLoop() {
+    if (rafRef.current === null) return
+    cancelAnimationFrame(rafRef.current)
+    rafRef.current = null
+  }
+
+  function stopPlayback() {
+    const source = sourceRef.current
+    sourceRef.current = null
+    if (source) {
+      source.onended = null
+      try {
+        source.stop()
+      } catch {
+        // already stopped
+      }
+    }
+    setPlaying(false)
+  }
+
+  function draw() {
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    const width = canvas.clientWidth
+    const height = canvas.clientHeight
+    if (width === 0 || height === 0) return
+
+    const dpr = window.devicePixelRatio || 1
+    canvas.width = Math.round(width * dpr)
+    canvas.height = Math.round(height * dpr)
+
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.clearRect(0, 0, width, height)
+
+    const livePeaks = phaseRef.current === 'recording' ? Float32Array.from(peaksRef.current) : peaks
+    const mid = height / 2
+    const hasWave = livePeaks.length > 0
+
+    if (!hasWave) {
+      ctx.strokeStyle = '#e4e2dc'
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.moveTo(0, mid)
+      ctx.lineTo(width, mid)
+      ctx.stroke()
+      return
+    }
+
+    const review = phaseRef.current === 'review' && durationRef.current > 0
+    const startX = review ? (startRef.current / durationRef.current) * width : 0
+    const endX = review ? (endRef.current / durationRef.current) * width : width
+    const barWidth = Math.max(1.2, (width / livePeaks.length) * 0.72)
+
+    for (let i = 0; i < livePeaks.length; i += 1) {
+      const x = (i / livePeaks.length) * width
+      const amp = Math.max(1.5, (livePeaks[i] ?? 0) * (height * 0.82))
+      const inside = !review || (x + barWidth >= startX && x <= endX)
+      ctx.fillStyle = inside ? '#1a1816' : 'rgba(26, 24, 22, 0.22)'
+      ctx.fillRect(x, mid - amp / 2, barWidth, amp)
+    }
+
+    if (!review) return
+
+    ctx.fillStyle = 'rgba(217, 160, 90, 0.16)'
+    ctx.fillRect(startX, 0, Math.max(0, endX - startX), height)
+
+    if (!playing) return
+    const playX = (playhead / durationRef.current) * width
+    ctx.strokeStyle = '#8f6a4f'
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.moveTo(playX, 0)
+    ctx.lineTo(playX, height)
+    ctx.stroke()
+  }
+
+  function tickRecord() {
+    const analyser = analyserRef.current
+    const samples = samplesRef.current
+    if (!analyser || !samples || phaseRef.current !== 'recording') return
+
+    peaksRef.current.push(peakFromAnalyser(analyser, samples))
+    const ctx = ctxRef.current
+    if (ctx) setElapsed(Math.max(0, ctx.currentTime - startedAtRef.current))
+    drawRef.current()
+    rafRef.current = requestAnimationFrame(tickRecord)
+  }
+
+  function tickPlay() {
+    const ctx = ctxRef.current
+    if (!ctx || !sourceRef.current) return
+
+    const next = playOffsetRef.current + (ctx.currentTime - playStartedAtRef.current)
+    if (next >= endRef.current) {
+      setPlayhead(endRef.current)
+      stopPlayback()
+      setPlayhead(startRef.current)
+      return
+    }
+
+    setPlayhead(next)
+    rafRef.current = requestAnimationFrame(tickPlay)
+  }
+
+  async function startRecording() {
+    setError(null)
+    stopPlayback()
+    stopLiveLoop()
+
+    if (!isRecordingSupported()) {
+      setError('unsupported')
+      return
+    }
+
+    try {
+      const ctx = ensureContext()
+      if (ctx.state === 'suspended') await ctx.resume()
+
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      streamRef.current = stream
+
+      const source = ctx.createMediaStreamSource(stream)
+      const analyser = ctx.createAnalyser()
+      analyser.fftSize = ANALYSER_SIZE
+      source.connect(analyser)
+      analyserRef.current = analyser
+      samplesRef.current = new Float32Array(new ArrayBuffer(analyser.fftSize * 4))
+
+      const mimeType = pickRecorderMimeType()
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream)
+      recorderRef.current = recorder
+      chunksRef.current = []
+      peaksRef.current = []
+      bufferRef.current = null
+      setPeaks(new Float32Array(0))
+      setDuration(0)
+      setStart(0)
+      setEnd(0)
+      setElapsed(0)
+      setPlayhead(0)
+
+      recorder.ondataavailable = (event) => {
+        if (event.data.size === 0) return
+        chunksRef.current.push(event.data)
+      }
+
+      recorder.onstop = () => {
+        void finishRecording(recorder.mimeType)
+      }
+
+      recorder.start(200)
+      startedAtRef.current = ctx.currentTime
+      setPhase('recording')
+      rafRef.current = requestAnimationFrame(tickRecord)
+    } catch (caught) {
+      stopStream(streamRef.current)
+      streamRef.current = null
+      setError(mapRecordError(caught))
+      setPhase('idle')
+    }
+  }
+
+  function stopRecording() {
+    const recorder = recorderRef.current
+    if (!recorder || recorder.state === 'inactive') return
+    stopLiveLoop()
+    setPhase('decoding')
+    recorder.stop()
+  }
+
+  async function finishRecording(mimeType: string) {
+    stopStream(streamRef.current)
+    streamRef.current = null
+    analyserRef.current = null
+
+    const blob = new Blob(chunksRef.current, { type: mimeType || 'audio/webm' })
+    chunksRef.current = []
+
+    if (!mountedRef.current) return
+
+    if (blob.size === 0) {
+      setPhase('idle')
+      setError('failed')
+      return
+    }
+
+    try {
+      const ctx = ensureContext()
+      const buffer = await decodeRecording(ctx, blob)
+      if (!mountedRef.current) return
+      const nextPeaks = peaksFromBuffer(buffer, WAVE_BUCKETS)
+      bufferRef.current = buffer
+      setPeaks(nextPeaks)
+      setDuration(buffer.duration)
+      setStart(0)
+      setEnd(buffer.duration)
+      setPlayhead(0)
+      setElapsed(buffer.duration)
+      setPhase('review')
+    } catch {
+      if (!mountedRef.current) return
+      setPhase('idle')
+      setError('failed')
+    }
+  }
+
+  async function togglePlay() {
+    if (phase !== 'review') return
+    if (playing) {
+      stopLiveLoop()
+      stopPlayback()
+      return
+    }
+
+    const buffer = bufferRef.current
+    if (!buffer) return
+
+    const ctx = ensureContext()
+    if (ctx.state === 'suspended') await ctx.resume()
+
+    stopPlayback()
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.connect(ctx.destination)
+    source.onended = () => {
+      if (sourceRef.current !== source) return
+      sourceRef.current = null
+      setPlaying(false)
+      setPlayhead(startRef.current)
+      stopLiveLoop()
+    }
+
+    const offset = startRef.current
+    const length = Math.max(0.01, endRef.current - startRef.current)
+    source.start(0, offset, length)
+    sourceRef.current = source
+    playOffsetRef.current = offset
+    playStartedAtRef.current = ctx.currentTime
+    setPlayhead(offset)
+    setPlaying(true)
+    rafRef.current = requestAnimationFrame(tickPlay)
+  }
+
+  function timeFromClientX(clientX: number) {
+    const wrap = wrapRef.current
+    if (!wrap || durationRef.current <= 0) return 0
+    const rect = wrap.getBoundingClientRect()
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
+    return ratio * durationRef.current
+  }
+
+  function moveHandle(handle: Handle, time: number) {
+    const next = clampSelection(
+      handle === 'start' ? time : startRef.current,
+      handle === 'end' ? time : endRef.current,
+      durationRef.current,
+      handle,
+    )
+    setStart(next.start)
+    setEnd(next.end)
+    startRef.current = next.start
+    endRef.current = next.end
+  }
+
+  function onHandlePointerDown(handle: Handle, event: ReactPointerEvent<HTMLButtonElement>) {
+    if (phase !== 'review') return
+    event.preventDefault()
+    stopLiveLoop()
+    stopPlayback()
+    dragRef.current = handle
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  function onHandlePointerMove(event: ReactPointerEvent<HTMLButtonElement>) {
+    const handle = dragRef.current
+    if (!handle) return
+    moveHandle(handle, timeFromClientX(event.clientX))
+  }
+
+  function onHandlePointerUp(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!dragRef.current) return
+    dragRef.current = null
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+  }
+
+  function onHandleKeyDown(handle: Handle, event: ReactKeyboardEvent<HTMLButtonElement>) {
+    if (phase !== 'review') return
+    const step = event.shiftKey ? 0.5 : 0.05
+    const current = handle === 'start' ? start : end
+
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
+      event.preventDefault()
+      moveHandle(handle, current - step)
+      return
+    }
+    if (event.key === 'ArrowRight' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      moveHandle(handle, current + step)
+    }
+  }
+
+  function errorMessage(code: RecordError) {
+    if (code === 'denied') return t.micDenied
+    if (code === 'missing') return t.micMissing
+    if (code === 'unsupported') return t.recordUnsupported
+    return t.recordFailed
+  }
+
+  const startRatio = duration > 0 ? start / duration : 0
+  const endRatio = duration > 0 ? end / duration : 1
+  const shownTime = phase === 'recording' ? elapsed : phase === 'review' ? end - start : 0
+  const shownTotal = phase === 'review' ? duration : elapsed
+
+  return (
+    <div className="animate-fade-in">
+      <Link
+        to="/practice"
+        className="mb-6 inline-flex items-center gap-1.5 text-sm text-ink/70 transition-colors hover:text-ink"
+      >
+        <BackIcon />
+        {t.allSongs}
+      </Link>
+
+      <header className="mb-6 md:mb-8">
+        <h1 className="font-display text-3xl leading-none font-semibold tracking-tight text-ink sm:text-4xl">
+          {t.createYourOwn}
+        </h1>
+        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink/65">{t.createHint}</p>
+      </header>
+
+      <section className="rounded-lg border border-line/70 bg-paper p-4 sm:p-5">
+        <div
+          ref={wrapRef}
+          className="relative h-40 overflow-visible rounded-md bg-sand sm:h-48"
+        >
+          <canvas ref={canvasRef} className="block h-full w-full rounded-md" />
+
+          {phase === 'idle' && !error && (
+            <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-ink/45">
+              {t.emptyWaveform}
+            </p>
+          )}
+
+          {phase === 'decoding' && (
+            <p className="pointer-events-none absolute inset-0 grid place-items-center bg-sand/70 text-sm text-ink/55">
+              {t.decoding}
+            </p>
+          )}
+
+          {phase === 'review' && duration > 0 && (
+            <>
+              <TrimHandle
+                label={t.startHandle}
+                ratio={startRatio}
+                value={start}
+                duration={duration}
+                onPointerDown={(event) => onHandlePointerDown('start', event)}
+                onPointerMove={onHandlePointerMove}
+                onPointerUp={onHandlePointerUp}
+                onKeyDown={(event) => onHandleKeyDown('start', event)}
+              />
+              <TrimHandle
+                label={t.endHandle}
+                ratio={endRatio}
+                value={end}
+                duration={duration}
+                onPointerDown={(event) => onHandlePointerDown('end', event)}
+                onPointerMove={onHandlePointerMove}
+                onPointerUp={onHandlePointerUp}
+                onKeyDown={(event) => onHandleKeyDown('end', event)}
+              />
+            </>
+          )}
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          {phase === 'recording' ? (
+            <button
+              type="button"
+              onClick={stopRecording}
+              aria-label={t.stopRecord}
+              className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
+            >
+              <StopIcon />
+            </button>
+          ) : phase === 'review' ? (
+            <button
+              type="button"
+              onClick={() => void togglePlay()}
+              aria-label={playing ? t.pauseSelection : t.playSelection}
+              className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
+            >
+              {playing ? <PauseIcon /> : <PlayIcon />}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void startRecording()}
+              disabled={phase === 'decoding'}
+              aria-label={t.record}
+              className="grid size-12 shrink-0 place-items-center rounded-full bg-clay text-paper transition-colors hover:bg-ink disabled:opacity-50"
+            >
+              <RecordIcon />
+            </button>
+          )}
+
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-lg leading-tight text-ink">
+              {phase === 'recording' ? t.recording : phase === 'review' ? t.trimHint : t.record}
+            </p>
+            <p className="mt-1 text-xs text-ink/50">
+              {phase === 'review'
+                ? `${formatTime(start)} – ${formatTime(end)} · ${formatTime(shownTime)}`
+                : `${formatTime(shownTime)} / ${formatTime(shownTotal)}`}
+              {phase === 'recording' ? ` · ${t.recording}` : ''}
+            </p>
+          </div>
+
+          {phase === 'review' && (
+            <button
+              type="button"
+              onClick={() => void startRecording()}
+              className="rounded-full border border-line bg-sand px-3 py-1.5 text-sm text-ink transition-colors hover:border-ink/30"
+            >
+              {t.recordAgain}
+            </button>
+          )}
+        </div>
+
+        {error && (
+          <p className="mt-4 text-sm text-clay" role="alert">
+            {errorMessage(error)}
+          </p>
+        )}
+      </section>
+    </div>
+  )
+}
+
+function TrimHandle({
+  label,
+  ratio,
+  value,
+  duration,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  onKeyDown,
+}: {
+  label: string
+  ratio: number
+  value: number
+  duration: number
+  onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => void
+  onPointerMove: (event: ReactPointerEvent<HTMLButtonElement>) => void
+  onPointerUp: (event: ReactPointerEvent<HTMLButtonElement>) => void
+  onKeyDown: (event: ReactKeyboardEvent<HTMLButtonElement>) => void
+}) {
+  return (
+    <button
+      type="button"
+      role="slider"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={duration}
+      aria-valuenow={Number(value.toFixed(2))}
+      aria-valuetext={formatTime(value)}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onKeyDown={onKeyDown}
+      className="absolute top-0 z-10 flex h-full w-8 -translate-x-1/2 cursor-ew-resize touch-none flex-col items-center"
+      style={{ left: `${ratio * 100}%` }}
+    >
+      <span className="mt-1 rounded-full bg-ink px-1.5 py-0.5 text-[10px] tracking-wide text-paper uppercase">
+        {label}
+      </span>
+      <span className="mt-1 w-0.5 flex-1 bg-clay" />
+      <span className="mb-1 size-3 rounded-full border-2 border-paper bg-clay shadow-sm" />
+    </button>
+  )
+}

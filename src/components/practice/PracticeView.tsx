@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { songs, type Song } from '../../data/songs'
 import { useLocale } from '../../i18n/locale'
 import { SongCard } from './SongCard'
@@ -28,6 +29,16 @@ export function PracticeView() {
               {t.songs}
             </h1>
           </header>
+
+          <Link
+            to="/practice/create"
+            className="mb-5 flex items-center justify-between rounded-lg border border-line/70 bg-paper px-4 py-3.5 text-ink transition-colors hover:border-ink/20 sm:mb-6 sm:px-5"
+          >
+            <span className="font-display text-lg leading-tight font-semibold">{t.createYourOwn}</span>
+            <span aria-hidden="true" className="text-ink/40">
+              →
+            </span>
+          </Link>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
             {songs.map((song) => (
