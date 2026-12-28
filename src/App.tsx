@@ -5,7 +5,7 @@ import { TheoryView } from './components/theory/TheoryView'
 import { ToolsView } from './components/tools/ToolsView'
 
 function modeFromPath(pathname: string): Mode {
-  if (pathname.startsWith('/theory')) return 'theory'
+  if (pathname === '/' || pathname.startsWith('/theory')) return 'theory'
   if (pathname.startsWith('/tools')) return 'tools'
   return 'practice'
 }
@@ -18,13 +18,13 @@ function App() {
     <AppShell mode={mode}>
       <div key={mode} className="animate-fade-in">
         <Routes>
-          <Route path="/" element={<Navigate to="/practice" replace />} />
+          <Route path="/" element={<Navigate to="/theory" replace />} />
           <Route path="/theory" element={<TheoryView />} />
           <Route path="/theory/:subjectId" element={<TheoryView />} />
           <Route path="/theory/:subjectId/:topicId" element={<TheoryView />} />
           <Route path="/practice" element={<PracticeView />} />
           <Route path="/tools" element={<ToolsView />} />
-          <Route path="*" element={<Navigate to="/practice" replace />} />
+          <Route path="*" element={<Navigate to="/theory" replace />} />
         </Routes>
       </div>
     </AppShell>

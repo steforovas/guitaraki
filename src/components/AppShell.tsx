@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { NavLink } from 'react-router'
+import { Link, NavLink } from 'react-router'
 import { useLocale } from '../i18n/locale'
 import type { Locale } from '../i18n/messages'
 import { ToolsIcon } from './icons'
@@ -18,7 +18,13 @@ export function AppShell({ mode, children }: AppShellProps) {
     <div className="min-h-svh pb-24 md:pb-0">
       <header className="relative border-b border-line/70 bg-sand/70 backdrop-blur-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4 sm:py-5 md:pr-28 min-[84rem]:pr-5">
-          <p className="font-display text-xl leading-none font-semibold tracking-tight text-ink">guitaraki</p>
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 font-display text-xl leading-none font-semibold tracking-tight text-ink"
+          >
+            <img src="/guitaraki.ico" alt="" width={24} height={24} className="size-6 shrink-0" />
+            guitaraki
+          </Link>
           <MainSwitch mode={mode} className="hidden md:inline-flex" />
         </div>
         <div className="absolute top-1/2 right-5 z-10 -translate-y-1/2">
