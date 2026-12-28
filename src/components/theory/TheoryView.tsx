@@ -7,6 +7,8 @@ import { BackIcon } from '../icons'
 const subjectRedirects: Record<string, string> = {
   'major-minor-scales': '/theory/scales',
   pentatonic: '/theory/scales/pentatonic',
+  'right-hand': '/theory/body-posture/right-hand',
+  'left-hand': '/theory/body-posture/left-hand',
 }
 
 export function TheoryView() {

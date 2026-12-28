@@ -39,18 +39,20 @@ export const subjects: Subject[] = [
     title: { en: 'Body posture', el: 'Στάση του σώματος' },
     body: { en: '', el: '' },
     relatedTags: [],
-  },
-  {
-    id: 'right-hand',
-    title: { en: 'Right hand', el: 'Δεξί χέρι' },
-    body: { en: '', el: '' },
-    relatedTags: [],
-  },
-  {
-    id: 'left-hand',
-    title: { en: 'Left hand', el: 'Αριστερό χέρι' },
-    body: { en: '', el: '' },
-    relatedTags: [],
+    topics: [
+      {
+        id: 'right-hand',
+        title: { en: 'Right hand', el: 'Δεξί χέρι' },
+        body: { en: '', el: '' },
+        relatedTags: [],
+      },
+      {
+        id: 'left-hand',
+        title: { en: 'Left hand', el: 'Αριστερό χέρι' },
+        body: { en: '', el: '' },
+        relatedTags: [],
+      },
+    ],
   },
   {
     id: 'scales',
