@@ -43,6 +43,7 @@ export const messages = {
 
     allSongs: 'All backing tracks',
     createYourOwn: 'Create your own',
+    createNew: 'Create new',
     createHint: 'Record, then drag the start and end to trim the take.',
     record: 'Record',
     playRecord: 'Play / Record',
@@ -185,6 +186,7 @@ export const messages = {
 
     allSongs: 'Όλα τα backing tracks',
     createYourOwn: 'Φτιάξε το δικό σου',
+    createNew: 'Δημιουργία νέου',
     createHint: 'Αφού ηχογραφήσεις θα μπορείς να ορίσεις την αρχή και το τέλος για να κρατήσεις το σημείο της ηχογράφησης που θέλεις.',
     record: 'Ηχογράφηση',
     playRecord: 'Αναπαραγωγή / Ηχογράφηση',
