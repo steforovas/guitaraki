@@ -46,6 +46,7 @@ export function CreateBackingView() {
   const [tracks, setTracks] = useState<SessionTrack[]>([])
   const [playingTrackId, setPlayingTrackId] = useState<string | null>(null)
   const [playingAll, setPlayingAll] = useState(false)
+  const [mixTime, setMixTime] = useState(0)
 
   const peaksRef = useRef<number[]>([])
   const streamRef = useRef<MediaStream | null>(null)
@@ -69,6 +70,7 @@ export function CreateBackingView() {
   const drawRef = useRef<() => void>(() => {})
   const tracksRef = useRef(tracks)
   const playAllRemainingRef = useRef(0)
+  const mixDurationRef = useRef(0)
 
   useEffect(() => {
     startRef.current = start
@@ -140,6 +142,30 @@ export function CreateBackingView() {
     }
   }, [phase])
 
+  useEffect(() => {
+    if (!playingAll) return
+
+    let active = true
+
+    const tick = () => {
+      if (!active) return
+
+      const ctx = ctxRef.current
+      if (ctx) {
+        const next = Math.max(0, ctx.currentTime - playStartedAtRef.current)
+        setMixTime(Math.min(next, mixDurationRef.current))
+      }
+
+      rafRef.current = requestAnimationFrame(tick)
+    }
+
+    rafRef.current = requestAnimationFrame(tick)
+    return () => {
+      active = false
+      stopLiveLoop()
+    }
+  }, [playingAll])
+
   function ensureContext() {
     const ctx = ctxRef.current ?? new AudioContext()
     ctxRef.current = ctx
@@ -164,6 +190,7 @@ export function CreateBackingView() {
     playAllRemainingRef.current = 0
     setPlayingTrackId(null)
     setPlayingAll(false)
+    setMixTime(0)
   }
 
   function stopAllPlayback() {
@@ -183,6 +210,7 @@ export function CreateBackingView() {
       endRatio: review ? endRef.current / durationRef.current : 1,
       playheadRatio: review && playing ? playhead / durationRef.current : null,
       dimOutside: review,
+      contentRatio: 1,
     })
   }
 
@@ -414,9 +442,13 @@ export function CreateBackingView() {
         if (playAllRemainingRef.current > 0) return
         trackSourcesRef.current = []
         setPlayingAll(false)
+        setMixTime(0)
       }),
     )
     trackSourcesRef.current = sources
+    mixDurationRef.current = Math.max(...current.map((track) => track.duration), 0)
+    playStartedAtRef.current = ctx.currentTime
+    setMixTime(0)
     setPlayingAll(true)
   }
 
@@ -630,19 +662,21 @@ export function CreateBackingView() {
             <button
               type="button"
               onClick={() => void togglePlayAll()}
-              className="rounded-full border border-line bg-paper px-3 py-1.5 text-sm text-ink transition-colors hover:border-ink/30"
+              aria-label={playingAll ? t.pauseAll : t.playAll}
+              className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
             >
-              {playingAll ? t.pauseAll : t.playAll}
+              {playingAll ? <PauseIcon /> : <PlayIcon />}
             </button>
           </div>
           <ul className="flex flex-col gap-2">
             {tracks.map((track, index) => {
               const label = t.trackLabel.replace('{n}', String(index + 1))
               const active = playingTrackId === track.id
+              const timelineDuration = Math.max(...tracks.map((item) => item.duration), 0.01)
               return (
                 <li key={track.id}>
-                  <article className="rounded-md border border-line bg-paper p-3 sm:p-4">
-                    <div className="flex items-center gap-3">
+                  <article className="flex items-center gap-3 rounded-md border border-line bg-paper p-3 sm:gap-4 sm:p-4">
+                    <div className="flex w-36 shrink-0 items-center gap-2 sm:w-44 sm:gap-3">
                       <button
                         type="button"
                         onClick={() => void toggleTrackPlay(track)}
@@ -651,13 +685,18 @@ export function CreateBackingView() {
                       >
                         {active ? <PauseIcon /> : <PlayIcon />}
                       </button>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-display text-lg leading-tight text-ink">{label}</p>
+                      <div className="min-w-0">
+                        <p className="font-display text-sm leading-tight text-ink sm:text-lg">{label}</p>
                         <p className="mt-1 text-xs text-ink/50">{formatTime(track.duration)}</p>
                       </div>
                     </div>
-                    <div className="mt-3">
-                      <TrackWaveform peaks={track.peaks} />
+                    <div className="min-w-0 flex-1">
+                      <TrackWaveform
+                        peaks={track.peaks}
+                        duration={track.duration}
+                        timelineDuration={timelineDuration}
+                        playheadTime={playingAll ? mixTime : null}
+                      />
                     </div>
                   </article>
                 </li>
@@ -670,7 +709,17 @@ export function CreateBackingView() {
   )
 }
 
-function TrackWaveform({ peaks }: { peaks: Float32Array }) {
+function TrackWaveform({
+  peaks,
+  duration,
+  timelineDuration,
+  playheadTime,
+}: {
+  peaks: Float32Array
+  duration: number
+  timelineDuration: number
+  playheadTime: number | null
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
 
@@ -680,11 +729,13 @@ function TrackWaveform({ peaks }: { peaks: Float32Array }) {
     if (!canvas || !wrap) return
 
     const draw = () => {
+      const contentRatio = timelineDuration > 0 ? Math.min(1, duration / timelineDuration) : 1
       drawWaveform(canvas, peaks, {
         startRatio: 0,
         endRatio: 1,
-        playheadRatio: null,
+        playheadRatio: playheadTime === null || timelineDuration <= 0 ? null : Math.min(1, playheadTime / timelineDuration),
         dimOutside: false,
+        contentRatio,
       })
     }
 
@@ -692,7 +743,7 @@ function TrackWaveform({ peaks }: { peaks: Float32Array }) {
     const observer = new ResizeObserver(draw)
     observer.observe(wrap)
     return () => observer.disconnect()
-  }, [peaks])
+  }, [peaks, duration, timelineDuration, playheadTime])
 
   return (
     <div ref={wrapRef} className="h-16 overflow-hidden rounded-md bg-sand">
@@ -754,6 +805,7 @@ function drawWaveform(
     endRatio: number
     playheadRatio: number | null
     dimOutside: boolean
+    contentRatio: number
   },
 ) {
   const width = canvas.clientWidth
@@ -781,12 +833,13 @@ function drawWaveform(
     return
   }
 
-  const startX = options.startRatio * width
-  const endX = options.endRatio * width
-  const barWidth = Math.max(1.2, (width / peaks.length) * 0.72)
+  const contentWidth = width * Math.min(1, Math.max(0, options.contentRatio))
+  const startX = options.startRatio * contentWidth
+  const endX = options.endRatio * contentWidth
+  const barWidth = Math.max(1.2, (contentWidth / peaks.length) * 0.72)
 
   for (let i = 0; i < peaks.length; i += 1) {
-    const x = (i / peaks.length) * width
+    const x = (i / peaks.length) * contentWidth
     const amp = Math.max(1.5, (peaks[i] ?? 0) * (height * 0.82))
     const inside = !options.dimOutside || (x + barWidth >= startX && x <= endX)
     ctx.fillStyle = inside ? '#1a1816' : 'rgba(26, 24, 22, 0.22)'
