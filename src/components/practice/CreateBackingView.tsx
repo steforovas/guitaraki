@@ -1547,14 +1547,24 @@ export function CreateBackingView() {
         {phase !== 'idle' && (
           <div className="mt-3 flex flex-wrap items-center gap-3">
             {phase === 'review' && (
-              <button
-                type="button"
-                onClick={() => void togglePlay()}
-                aria-label={playing ? t.pauseSelection : t.playSelection}
-                className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
-              >
-                {playing ? <PauseIcon /> : <PlayIcon />}
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => void togglePlay()}
+                  aria-label={playing ? t.pauseSelection : t.playSelection}
+                  className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay"
+                >
+                  {playing ? <PauseIcon /> : <PlayIcon />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void seekReview(start)}
+                  aria-label={t.goToStart}
+                  className="grid size-12 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30"
+                >
+                  <SkipStartIcon />
+                </button>
+              </div>
             )}
 
             <div className="min-w-0 flex-1">
