@@ -104,4 +104,30 @@ export const subjects: Subject[] = [
     body: { en: '', el: '' },
     relatedTags: [],
   },
+  {
+    id: 'recording',
+    title: { en: 'Recording', el: 'Ηχογράφηση' },
+    body: { en: '', el: '' },
+    relatedTags: [],
+    topics: [
+      {
+        id: 'recording',
+        title: { en: 'Recording', el: 'Ηχογράφηση' },
+        body: { en: '', el: '' },
+        relatedTags: [],
+      },
+      {
+        id: 'mixing',
+        title: { en: 'Mixing', el: 'Mixing' },
+        body: { en: '', el: '' },
+        relatedTags: [],
+      },
+      {
+        id: 'mastering',
+        title: { en: 'Mastering', el: 'Mastering' },
+        body: { en: '', el: '' },
+        relatedTags: [],
+      },
+    ],
+  },
 ]
