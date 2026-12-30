@@ -48,11 +48,11 @@ export const messages = {
     projectLimitInfo: 'About saved projects',
     projectLimitTitle: 'Saved projects',
     projectLimitBody:
-      'guitaraki is free, so each account can save up to 10 projects. That keeps storage fair for everyone. Delete a project if you want to save a new one.',
+      'guitaraki is free, so each account can save up to 10 projects. That keeps storage fair for everyone. Delete a project if you want to save a new one, or upgrade your account.',
     projectLimitClose: 'Close',
     projectLimitUpgrade: 'Upgrade',
     projectLimitNoPlans: 'There are no plans yet.',
-    projectLimitReached: 'You already have 10 saved projects. Delete one to save another.',
+    projectLimitReached: 'You already have 10 saved projects. Delete a project if you want to save a new one, or upgrade your account.',
     record: 'Record',
     playRecord: 'Play / Record',
     playRecordHint: 'Play the tracks and record a new take.',
@@ -212,11 +212,12 @@ export const messages = {
     projectLimitInfo: 'Σχετικά με τα αποθηκευμένα projects',
     projectLimitTitle: 'Αποθηκευμένα projects',
     projectLimitBody:
-      'Το guitaraki είναι δωρεάν, γι’ αυτό κάθε λογαριασμός μπορεί να αποθηκεύσει έως 10 projects. Έτσι ο χώρος μένει δίκαιος για όλους. Διέγραψε ένα project αν θέλεις να αποθηκεύσεις κάποιο καινούργιο.',
+      'Το guitaraki είναι δωρεάν, γι’ αυτό κάθε λογαριασμός μπορεί να αποθηκεύσει έως 10 projects. Έτσι ο χώρος μένει δίκαιος για όλους. Διέγραψε ένα project αν θέλεις να αποθηκεύσεις κάποιο καινούργιο ή κάνε αναβάθμιση του λογαριασμού σου.',
     projectLimitClose: 'Κλείσιμο',
     projectLimitUpgrade: 'Αναβάθμιση',
     projectLimitNoPlans: 'Δεν υπάρχουν πλάνα ακόμα.',
-    projectLimitReached: 'Έχεις ήδη 10 αποθηκευμένα projects. Διέγραψε ένα για να αποθηκεύσεις κάποιο καινούργιο.',
+    projectLimitReached:
+      'Έχεις ήδη 10 αποθηκευμένα projects. Διέγραψε ένα project αν θέλεις να αποθηκεύσεις κάποιο καινούργιο ή κάνε αναβάθμιση του λογαριασμού σου.',
     record: 'Ηχογράφηση',
     playRecord: 'Αναπαραγωγή / Ηχογράφηση',
     playRecordHint: 'Άκου τα tracks και ηχογράφησε ένα νέο.',
