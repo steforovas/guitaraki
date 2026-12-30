@@ -20,12 +20,14 @@ create table if not exists public.create_tracks (
   volume real not null default 1,
   muted boolean not null default false,
   storage_path text not null,
-  repeat_count integer not null default 1
+  repeat_count integer not null default 1,
+  looped boolean not null default false
 );
 
 alter table public.create_tracks add column if not exists name text;
 alter table public.create_projects add column if not exists notes text not null default '';
 alter table public.create_tracks add column if not exists repeat_count integer not null default 1;
+alter table public.create_tracks add column if not exists looped boolean not null default false;
 
 do $$
 begin

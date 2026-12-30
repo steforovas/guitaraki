@@ -71,6 +71,7 @@ type SessionTrack = {
   volume: number
   muted: boolean
   repeatCount: number
+  looped: boolean
 }
 
 type TrackVoice = {
@@ -86,7 +87,10 @@ const GUIDE_BEATS = 4
 
 function mixFingerprint(tracks: SessionTrack[]) {
   return tracks
-    .map((track) => `${track.id}:${track.start}:${track.end}:${track.volume}:${track.muted}:${track.repeatCount}`)
+    .map(
+      (track) =>
+        `${track.id}:${track.start}:${track.end}:${track.volume}:${track.muted}:${track.repeatCount}:${track.looped ? 1 : 0}`,
+    )
     .join('|')
 }
 
@@ -106,6 +110,26 @@ function playbackFromTrim(
     peaks: peaksFromBuffer(buffer, WAVE_BUCKETS),
     duration: buffer.duration,
   }
+}
+
+function loopCopiesToCover(loopDuration: number, timeline: number, current: number) {
+  if (loopDuration <= 0) return clampRepeatCount(current)
+  // only whole copies that stay inside the mix
+  const needed = Math.max(1, Math.floor((timeline + 1e-6) / loopDuration))
+  return Math.max(clampRepeatCount(current), needed)
+}
+
+function fillLoopedTracks(ctx: AudioContext, tracks: SessionTrack[]) {
+  const timeline = Math.max(...tracks.map((track) => track.duration), 0)
+  return tracks.map((track) => {
+    if (!track.looped) return track
+    const copies = loopCopiesToCover(track.end - track.start, timeline, track.repeatCount)
+    if (copies === track.repeatCount) return track
+    return {
+      ...track,
+      ...playbackFromTrim(ctx, track.source, track.start, track.end, copies),
+    }
+  })
 }
 
 function nameFingerprint(tracks: SessionTrack[]) {
@@ -129,6 +153,7 @@ async function sessionTracksFromAudio(
     volume: number
     muted: boolean
     repeatCount?: number
+    looped?: boolean
   }[],
 ) {
   const next: SessionTrack[] = []
@@ -149,6 +174,7 @@ async function sessionTracksFromAudio(
       ...playback,
       volume: item.volume,
       muted: item.muted,
+      looped: Boolean(item.looped),
     })
   }
   return next
@@ -208,7 +234,6 @@ export function CreateBackingView() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [recordMenuOpen, setRecordMenuOpen] = useState(false)
   const [recordMuted, setRecordMuted] = useState(false)
-  const [recordLoop, setRecordLoop] = useState(true)
 
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -249,7 +274,6 @@ export function CreateBackingView() {
   const phaseRef = useRef(phase)
   const overdubMutedRef = useRef(false)
   const recordMutedRef = useRef(false)
-  const recordLoopRef = useRef(true)
   const recordMuteSnapshotRef = useRef<Map<string, boolean> | null>(null)
   const startRecordingRef = useRef<(monitor?: boolean) => Promise<void>>(async () => {})
   const stopRecordingRef = useRef<() => void>(() => {})
@@ -311,10 +335,6 @@ export function CreateBackingView() {
   }, [recordMuted])
 
   useEffect(() => {
-    recordLoopRef.current = recordLoop
-  }, [recordLoop])
-
-  useEffect(() => {
     if (authLoading) return
 
     let cancelled = false
@@ -355,6 +375,7 @@ export function CreateBackingView() {
             volume: track.volume,
             muted: track.muted,
             repeatCount: track.repeatCount,
+            looped: track.looped,
           })),
         )
         if (cancelled) return
@@ -387,6 +408,7 @@ export function CreateBackingView() {
           volume: track.volume,
           muted: track.muted,
           repeatCount: track.repeatCount,
+          looped: track.looped,
         })),
       )
       if (cancelled) return
@@ -503,7 +525,16 @@ export function CreateBackingView() {
       if (analyser && samples) {
         peaksRef.current.push(peakFromAnalyser(analyser, samples))
         const ctx = ctxRef.current
-        if (ctx) setElapsed(Math.max(0, ctx.currentTime - startedAtRef.current))
+        if (ctx) {
+          const nextElapsed = Math.max(0, ctx.currentTime - startedAtRef.current)
+          setElapsed(nextElapsed)
+          if (tracksRef.current.length > 0) {
+            mixTimeRef.current = nextElapsed
+            mixCuedRef.current = true
+            setMixTime(nextElapsed)
+            setMixCued(true)
+          }
+        }
         drawRef.current()
       }
 
@@ -527,6 +558,7 @@ export function CreateBackingView() {
 
       const ctx = ctxRef.current
       if (!ctx) return
+      if (phaseRef.current === 'recording') return
 
       const next = Math.min(
         mixOffsetRef.current + Math.max(0, ctx.currentTime - playStartedAtRef.current),
@@ -943,8 +975,13 @@ export function CreateBackingView() {
       ...playback,
       volume: 1,
       muted: false,
+      looped: false,
     }
-    setTracks((current) => [...current, next])
+    setTracks((current) => {
+      const filled = fillLoopedTracks(ctx, [...current, next])
+      tracksRef.current = filled
+      return filled
+    })
     setNotesReady(true)
     resetTake()
   }
@@ -1011,9 +1048,10 @@ export function CreateBackingView() {
     haltVoices()
     const gen = playGenRef.current
 
+    const recording = phaseRef.current === 'recording'
     const timeline = Math.max(...current.map((track) => track.duration), 0)
     let startAt = Math.min(timeline, Math.max(0, offset))
-    let playable = current.filter((track) => startAt < track.duration - 0.01)
+    let playable = current.filter((track) => (recording && track.looped) || startAt < track.duration - 0.01)
     if (playable.length === 0) {
       startAt = 0
       playable = current
@@ -1029,26 +1067,17 @@ export function CreateBackingView() {
           playAllRemainingRef.current -= 1
           if (playAllRemainingRef.current > 0) return
           haltVoices()
-          if (phaseRef.current === 'recording' && recordLoopRef.current) {
-            void startPlayAllRef.current(0)
-            return
-          }
           if (mixLoopRef.current && phaseRef.current !== 'recording') {
             void startPlayAllRef.current(0)
             return
           }
           setPlayingAll(false)
-          if (phaseRef.current === 'recording') {
-            mixTimeRef.current = mixDurationRef.current
-            mixCuedRef.current = true
-            setMixTime(mixDurationRef.current)
-            setMixCued(true)
-            return
-          }
+          if (phaseRef.current === 'recording') return
           clearMixCue()
         },
         startAt,
         overdubMutedRef.current,
+        recording && track.looped ? sliceBuffer(ctx, track.source, track.start, track.end) : undefined,
       ),
     )
     trackVoicesRef.current = voices
@@ -1383,10 +1412,7 @@ export function CreateBackingView() {
       const next = current.filter((track) => track.id !== id)
       tracksRef.current = next
       clampMixTime(next)
-      if (next.length === 0) {
-        setRecordMuted(false)
-        setRecordLoop(true)
-      }
+      if (next.length === 0) setRecordMuted(false)
       return next
     })
   }
@@ -1407,6 +1433,18 @@ export function CreateBackingView() {
       })
       tracksRef.current = next
       clampMixTime(next)
+      return next
+    })
+    setSaveNotice(null)
+  }
+
+  function toggleTrackLoop(id: string) {
+    if (phaseRef.current === 'recording' || phaseRef.current === 'decoding') return
+    stopAllPlayback()
+    if (editingTrackIdRef.current === id) cancelTrackEdit()
+    setTracks((current) => {
+      const next = current.map((track) => (track.id === id ? { ...track, looped: !track.looped } : track))
+      tracksRef.current = next
       return next
     })
     setSaveNotice(null)
@@ -1519,32 +1557,21 @@ export function CreateBackingView() {
   const shownTotal = phase === 'review' ? duration : elapsed
   const overdubIdle = tracks.length > 0
   const mutedArmed = overdubIdle && recordMuted
-  const loopArmed = overdubIdle && recordLoop
-  const recordingLoopOn = phase === 'recording' && loopArmed
-  const loopButtonOn = phase === 'recording' ? recordingLoopOn : mixLoop
-  const idleAction = overdubIdle ? (mutedArmed ? t.record : loopArmed ? t.loopRecord : t.playRecord) : t.record
-  const idleHint = overdubIdle ? (mutedArmed ? t.recordMutedHint : loopArmed ? t.recordLoopHint : t.playRecordHint) : t.spaceHint
+  const idleAction = overdubIdle ? (mutedArmed ? t.record : t.playRecord) : t.record
+  const idleHint = overdubIdle ? (mutedArmed ? t.recordMutedHint : t.playRecordHint) : t.spaceHint
+  const tracksTimeline = Math.max(...tracks.map((item) => item.duration), 0.01)
+  const mixTimeline = phase === 'recording' ? Math.max(tracksTimeline, mixTime) : tracksTimeline
 
   function toggleRecordMuted() {
     const next = !recordMuted
     setRecordMenuOpen(false)
     setRecordMuted(next)
-    if (next) setRecordLoop(false)
     overdubMutedRef.current = next
     for (const voice of trackVoicesRef.current) {
       const track = tracksRef.current.find((item) => item.id === voice.id)
       if (!track) continue
       voice.gain.gain.value = next ? 0 : trackGain(track)
     }
-  }
-
-  function toggleRecordLoop() {
-    const next = !recordLoop
-    setRecordMenuOpen(false)
-    setRecordLoop(next)
-    if (!next) return
-    setRecordMuted(false)
-    overdubMutedRef.current = false
   }
 
   return (
@@ -1627,7 +1654,7 @@ export function CreateBackingView() {
                   >
                     {overdubIdle ? (
                       <span className="flex items-center gap-0.5">
-                        {mutedArmed ? <MuteIcon /> : loopArmed ? <LoopIcon /> : <PlayIcon />}
+                        {mutedArmed ? <MuteIcon /> : <PlayIcon />}
                         <RecordIcon />
                       </span>
                     ) : (
@@ -1666,17 +1693,6 @@ export function CreateBackingView() {
                     >
                       <MuteIcon />
                       {t.recordMuted}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitemcheckbox"
-                      aria-checked={loopArmed}
-                      onPointerDown={(event) => event.stopPropagation()}
-                      onClick={toggleRecordLoop}
-                      className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-ink hover:bg-sand ${loopArmed ? 'bg-sand' : ''}`}
-                    >
-                      <LoopIcon />
-                      {t.recordLoop}
                     </button>
                   </div>
                 )}
@@ -1829,18 +1845,12 @@ export function CreateBackingView() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                if (phase === 'recording') {
-                  toggleRecordLoop()
-                  return
-                }
-                setMixLoop((current) => !current)
-              }}
-              disabled={saving}
-              aria-pressed={loopButtonOn}
+              onClick={() => setMixLoop((current) => !current)}
+              disabled={saving || phase === 'recording' || phase === 'decoding'}
+              aria-pressed={mixLoop}
               aria-label={t.loop}
               className={`grid size-9 shrink-0 place-items-center rounded-full transition-colors ${
-                loopButtonOn ? 'bg-ink text-paper' : 'border border-line bg-sand text-ink hover:border-ink/30'
+                mixLoop ? 'bg-ink text-paper' : 'border border-line bg-sand text-ink hover:border-ink/30'
               } disabled:opacity-40`}
             >
               <LoopIcon />
@@ -1883,7 +1893,7 @@ export function CreateBackingView() {
           )}
           <div className="flex flex-col">
             <TimelineHeader
-              timelineDuration={Math.max(...tracks.map((item) => item.duration), 0.01)}
+              timelineDuration={mixTimeline}
               playheadTime={mixTime}
               seekLabel={t.seekWaveform}
               playheadLabel={t.globalPlayhead}
@@ -1894,7 +1904,7 @@ export function CreateBackingView() {
                 const label = trackDisplayName(track, index, t.trackLabel)
                 const active = playingTrackId === track.id
                 const editing = editingTrackId === track.id
-                const timelineDuration = Math.max(...tracks.map((item) => item.duration), 0.01)
+                const timelineDuration = mixTimeline
                 const leftoverRatio = Math.max(0, 1 - track.duration / timelineDuration)
                 const compactConcat = leftoverRatio < 0.22
                 const editTimelineDuration = !editing
@@ -1905,7 +1915,11 @@ export function CreateBackingView() {
                 return (
                   <li key={track.id}>
                     <article className="flex items-stretch gap-3 pr-3 sm:gap-4 sm:pr-4">
-                      <div className="my-1 flex w-52 shrink-0 flex-col gap-2 rounded-md bg-paper px-2 py-2 sm:w-60 sm:px-3">
+                      <div
+                        className={`my-1 flex w-52 shrink-0 flex-col gap-2 rounded-md px-2 py-2 sm:w-60 sm:px-3 ${
+                          track.looped ? 'bg-sea/15' : 'bg-paper'
+                        }`}
+                      >
                         <div className="flex items-center gap-1.5">
                           <div className="min-w-0 flex-1">
                             <InlineRename
@@ -1918,6 +1932,20 @@ export function CreateBackingView() {
                               onCommit={(next) => updateTrack(track.id, { name: next })}
                             />
                           </div>
+                          <button
+                            type="button"
+                            onClick={() => toggleTrackLoop(track.id)}
+                            disabled={saving || phase !== 'idle'}
+                            aria-pressed={track.looped}
+                            aria-label={`${t.loop} ${label}`}
+                            className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] leading-none transition-colors disabled:opacity-40 ${
+                              track.looped
+                                ? 'bg-sea text-paper'
+                                : 'border border-line bg-sand text-ink/70 hover:border-ink/30'
+                            }`}
+                          >
+                            {t.loop}
+                          </button>
                           {editing ? (
                             <div className="flex animate-pop items-center gap-1.5">
                               <button
@@ -1996,7 +2024,11 @@ export function CreateBackingView() {
                           />
                         </div>
                       </div>
-                      <div className={`relative min-w-0 flex-1 self-stretch ${editing ? 'min-h-28 overflow-visible' : 'min-h-16'}`}>
+                      <div
+                        className={`relative min-w-0 flex-1 self-stretch ${editing ? 'min-h-28 overflow-visible' : 'min-h-16'} ${
+                          track.looped ? 'rounded-md bg-sea/10' : ''
+                        }`}
+                      >
                         <TrackWaveform
                           peaks={editing ? track.sourcePeaks : track.peaks}
                           duration={editing ? track.sourceDuration : track.duration}
@@ -2968,16 +3000,19 @@ function playBuffer(
   onEnded: () => void,
   offset: number,
   silent = false,
+  loopBuffer?: AudioBuffer,
 ): TrackVoice {
   const source = ctx.createBufferSource()
   const gain = ctx.createGain()
-  source.buffer = track.buffer
+  const buffer = loopBuffer ?? track.buffer
+  source.buffer = buffer
+  if (loopBuffer) source.loop = true
   gain.gain.value = silent ? 0 : trackGain(track)
   source.connect(gain)
   gain.connect(ctx.destination)
   source.onended = onEnded
-  const startAt = Math.min(Math.max(0, offset), Math.max(0, track.buffer.duration - 0.01))
-  source.start(0, startAt)
+  const startAt = Math.min(Math.max(0, offset), Math.max(0, buffer.duration - 0.01))
+  source.start(0, loopBuffer && buffer.duration > 0 ? startAt % buffer.duration : startAt)
   return { id: track.id, source, gain }
 }
 
