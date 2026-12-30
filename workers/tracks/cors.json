@@ -1,0 +1,13 @@
+{
+  "rules": [
+    {
+      "allowed": {
+        "origins": ["http://localhost:5173", "https://guitaraki.vercel.app"],
+        "methods": ["GET", "PUT"],
+        "headers": ["Content-Type"]
+      },
+      "exposeHeaders": ["ETag", "Content-Type", "Content-Length"],
+      "maxAgeSeconds": 3600
+    }
+  ]
+}

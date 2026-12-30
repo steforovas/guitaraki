@@ -1,7 +1,7 @@
 import { encodeTrackAudio, encodedFromBlob } from './encodeTrack'
 import { supabase } from './supabase'
+import { deleteTracks, downloadTrack, uploadTrack } from './trackStorage'
 
-const BUCKET = 'create-tracks'
 const STASH_DB = 'guitaraki-create'
 const STASH_STORE = 'pending'
 const STASH_KEY = 'session'
@@ -220,8 +220,12 @@ export async function loadCreateProject(projectId: string): Promise<LoadedProjec
 
   const loaded: LoadedTrack[] = []
   for (const row of tracks as TrackRow[]) {
-    const { data: blob, error: downloadError } = await supabase.storage.from(BUCKET).download(row.storage_path)
-    if (downloadError || !blob) return null
+    let blob: Blob
+    try {
+      blob = await downloadTrack(row.storage_path)
+    } catch {
+      return null
+    }
     loaded.push({
       id: row.id,
       name: row.name?.trim() ? row.name : null,
@@ -291,11 +295,7 @@ export async function saveCreateProject({
     const storagePath = previousPath && track.blob ? previousPath : trackPath(userId, id, track.id, encoded.ext)
 
     if (!previousPath || !track.blob || previousPath !== storagePath) {
-      const { error: uploadError } = await supabase.storage.from(BUCKET).upload(storagePath, encoded.blob, {
-        upsert: true,
-        contentType: encoded.mime,
-      })
-      if (uploadError) throw uploadError
+      await uploadTrack(storagePath, encoded.blob, encoded.mime)
     }
 
     const { error: trackError } = await supabase.from('create_tracks').upsert({
@@ -321,10 +321,7 @@ export async function saveCreateProject({
     if (deleteRowsError) throw deleteRowsError
   }
 
-  if (stalePaths.length > 0) {
-    const { error: deleteFilesError } = await supabase.storage.from(BUCKET).remove(stalePaths)
-    if (deleteFilesError) throw deleteFilesError
-  }
+  if (stalePaths.length > 0) await deleteTracks(stalePaths)
 
   return { id, tracks: savedTracks }
 }
@@ -344,7 +341,7 @@ export async function deleteCreateProject(projectId: string) {
   const paths = ((tracks ?? []) as { storage_path: string }[]).map((row) => row.storage_path)
   if (paths.length === 0) return
 
-  await supabase.storage.from(BUCKET).remove(paths)
+  await deleteTracks(paths)
 }
 
 export async function saveCreateNotes({ projectId, notes }: { projectId: string; notes: string }) {

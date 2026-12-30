@@ -1,5 +1,5 @@
--- saved create sessions: compressed takes live in storage, trim and mix settings live in tables.
--- run this after supabase/schema.sql.
+-- saved create sessions: compressed takes live in Cloudflare R2, trim and mix settings live in tables.
+-- run this after supabase/schema.sql. the unused create-tracks supabase bucket is leftover from earlier setups.
 
 create table if not exists public.create_projects (
   id uuid primary key default gen_random_uuid(),
