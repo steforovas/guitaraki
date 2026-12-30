@@ -177,7 +177,7 @@ export function CreateBackingView() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [recordMenuOpen, setRecordMenuOpen] = useState(false)
   const [recordMuted, setRecordMuted] = useState(false)
-  const [recordLoop, setRecordLoop] = useState(false)
+  const [recordLoop, setRecordLoop] = useState(true)
 
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -218,7 +218,7 @@ export function CreateBackingView() {
   const phaseRef = useRef(phase)
   const overdubMutedRef = useRef(false)
   const recordMutedRef = useRef(false)
-  const recordLoopRef = useRef(false)
+  const recordLoopRef = useRef(true)
   const recordMuteSnapshotRef = useRef<Map<string, boolean> | null>(null)
   const startRecordingRef = useRef<(monitor?: boolean) => Promise<void>>(async () => {})
   const stopRecordingRef = useRef<() => void>(() => {})
@@ -1348,7 +1348,7 @@ export function CreateBackingView() {
       clampMixTime(next)
       if (next.length === 0) {
         setRecordMuted(false)
-        setRecordLoop(false)
+        setRecordLoop(true)
       }
       return next
     })
@@ -1620,7 +1620,7 @@ export function CreateBackingView() {
                     </button>
                   </div>
                 )}
-                <span className="max-w-52 text-center text-xs text-ink/50 transition-colors group-hover:text-ink/70">{idleHint}</span>
+                <span className="max-w-72 text-center text-xs text-ink/50 transition-colors group-hover:text-ink/70">{idleHint}</span>
               </div>
             </div>
           )}
@@ -1632,6 +1632,9 @@ export function CreateBackingView() {
                   <StopIcon />
                 </span>
                 <span className="rounded-full bg-sand/80 px-2 py-0.5 text-xs text-ink/60 transition-colors group-hover:text-ink/75">{t.spaceHint}</span>
+                {tracks.length > 0 && !recordMuted && (
+                  <span className="max-w-72 text-center text-xs text-ink/50 transition-colors group-hover:text-ink/70">{t.recordHeadphonesHint}</span>
+                )}
               </div>
             </div>
           )}
