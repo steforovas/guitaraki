@@ -206,7 +206,7 @@ export function CreateBackingView() {
   const [start, setStart] = useState(0)
   const [end, setEnd] = useState(0)
   const [playing, setPlaying] = useState(false)
-  const [reviewLoop, setReviewLoop] = useState(false)
+  const [reviewLoop, setReviewLoop] = useState(true)
   const [playhead, setPlayhead] = useState(0)
   const [peaks, setPeaks] = useState<Float32Array>(() => new Float32Array(0))
   const [tracks, setTracks] = useState<SessionTrack[]>([])
@@ -268,7 +268,7 @@ export function CreateBackingView() {
   const mixTimeRef = useRef(0)
   const mixCuedRef = useRef(false)
   const mixLoopRef = useRef(false)
-  const reviewLoopRef = useRef(false)
+  const reviewLoopRef = useRef(true)
   const mixOffsetRef = useRef(0)
   const dragRef = useRef<Handle | null>(null)
   const mountedRef = useRef(true)
@@ -919,6 +919,8 @@ export function CreateBackingView() {
       setPlayhead(0)
       playheadRef.current = 0
       setElapsed(buffer.duration)
+      setReviewLoop(true)
+      reviewLoopRef.current = true
       setPhase('review')
     } catch {
       if (!mountedRef.current) return
