@@ -324,7 +324,7 @@ export function CreateBackingView() {
         stash.tracks.map((track) => ({
           id: track.id,
           name: track.name ?? null,
-          blob: track.wav,
+          blob: track.blob,
           start: track.start,
           end: track.end,
           volume: track.volume,
@@ -1055,7 +1055,12 @@ export function CreateBackingView() {
     if (tracksRef.current.length === 0) return
 
     if (!user) {
-      await stashCreateSession(stashFromTracks(tracksRef.current, projectId, projectTitle))
+      try {
+        await stashCreateSession(await stashFromTracks(tracksRef.current, projectId, projectTitle))
+      } catch {
+        setSaveError(t.saveFailed)
+        return
+      }
       rememberReturnPath(location.pathname)
       skipBlockRef.current = true
       navigate('/login', { state: { from: location.pathname } })

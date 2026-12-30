@@ -1,4 +1,4 @@
-import { encodeWav } from './recorder'
+import { encodeTrackAudio } from './encodeTrack'
 import { supabase } from './supabase'
 
 const BUCKET = 'create-tracks'
@@ -41,7 +41,7 @@ export type LoadedProject = {
 export type StashedTrack = {
   id: string
   name: string | null
-  wav: Blob
+  blob: Blob
   start: number
   end: number
   volume: number
@@ -71,8 +71,8 @@ type TrackRow = {
   storage_path: string
 }
 
-function trackPath(userId: string, projectId: string, trackId: string) {
-  return `${userId}/${projectId}/${trackId}.wav`
+function trackPath(userId: string, projectId: string, trackId: string, ext: string) {
+  return `${userId}/${projectId}/${trackId}${ext}`
 }
 
 function openStashDb() {
@@ -114,19 +114,29 @@ export async function clearCreateStash() {
   await withStashStore('readwrite', (store) => store.delete(STASH_KEY))
 }
 
-export function stashFromTracks(tracks: SessionTrackInput[], projectId: string | null, title: string | null): StashedSession {
-  return {
-    projectId,
-    title,
-    tracks: tracks.map((track) => ({
+export async function stashFromTracks(
+  tracks: SessionTrackInput[],
+  projectId: string | null,
+  title: string | null,
+): Promise<StashedSession> {
+  const stashed = []
+  for (const track of tracks) {
+    const encoded = await encodeTrackAudio(track.source)
+    stashed.push({
       id: track.id,
       name: track.name,
-      wav: encodeWav(track.source),
+      blob: encoded.blob,
       start: track.start,
       end: track.end,
       volume: track.volume,
       muted: track.muted,
-    })),
+    })
+  }
+
+  return {
+    projectId,
+    title,
+    tracks: stashed,
   }
 }
 
@@ -223,14 +233,17 @@ export async function saveCreateProject({
     .eq('project_id', id)
   if (existingError) throw existingError
 
+  const existing = (existingRows ?? []) as { id: string; storage_path: string }[]
+  const existingById = new Map(existing.map((row) => [row.id, row.storage_path]))
   const nextIds = new Set(tracks.map((track) => track.id))
-  const removed = ((existingRows ?? []) as { id: string; storage_path: string }[]).filter((row) => !nextIds.has(row.id))
+  const stalePaths = existing.filter((row) => !nextIds.has(row.id)).map((row) => row.storage_path)
 
   for (const [position, track] of tracks.entries()) {
-    const storagePath = trackPath(userId, id, track.id)
-    const { error: uploadError } = await supabase.storage.from(BUCKET).upload(storagePath, encodeWav(track.source), {
+    const encoded = await encodeTrackAudio(track.source)
+    const storagePath = trackPath(userId, id, track.id, encoded.ext)
+    const { error: uploadError } = await supabase.storage.from(BUCKET).upload(storagePath, encoded.blob, {
       upsert: true,
-      contentType: 'audio/wav',
+      contentType: encoded.mime,
     })
     if (uploadError) throw uploadError
 
@@ -246,19 +259,19 @@ export async function saveCreateProject({
       storage_path: storagePath,
     })
     if (trackError) throw trackError
+
+    const previousPath = existingById.get(track.id)
+    if (previousPath && previousPath !== storagePath) stalePaths.push(previousPath)
   }
 
-  if (removed.length > 0) {
-    const { error: deleteRowsError } = await supabase
-      .from('create_tracks')
-      .delete()
-      .in(
-        'id',
-        removed.map((row) => row.id),
-      )
+  const removedIds = existing.filter((row) => !nextIds.has(row.id)).map((row) => row.id)
+  if (removedIds.length > 0) {
+    const { error: deleteRowsError } = await supabase.from('create_tracks').delete().in('id', removedIds)
     if (deleteRowsError) throw deleteRowsError
+  }
 
-    const { error: deleteFilesError } = await supabase.storage.from(BUCKET).remove(removed.map((row) => row.storage_path))
+  if (stalePaths.length > 0) {
+    const { error: deleteFilesError } = await supabase.storage.from(BUCKET).remove(stalePaths)
     if (deleteFilesError) throw deleteFilesError
   }
 

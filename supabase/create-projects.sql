@@ -1,4 +1,4 @@
--- saved create sessions: full takes live in storage, trim and mix settings live in tables.
+-- saved create sessions: compressed takes live in storage, trim and mix settings live in tables.
 -- run this after supabase/schema.sql.
 
 create table if not exists public.create_projects (
