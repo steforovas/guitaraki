@@ -5,6 +5,7 @@ import { deleteTracks, downloadTrack, uploadTrack } from './trackStorage'
 const STASH_DB = 'guitaraki-create'
 const STASH_STORE = 'pending'
 const STASH_KEY = 'session'
+const CREATE_HANDOFF_KEY = 'guitaraki-create-handoff'
 
 export const MAX_CREATE_PROJECTS = 10
 
@@ -144,6 +145,30 @@ export async function readCreateStash() {
 
 export async function clearCreateStash() {
   await withStashStore('readwrite', (store) => store.delete(STASH_KEY))
+}
+
+export function markCreateHandoff() {
+  try {
+    sessionStorage.setItem(CREATE_HANDOFF_KEY, '1')
+  } catch {
+    // ignore storage failures
+  }
+}
+
+export function hasCreateHandoff() {
+  try {
+    return sessionStorage.getItem(CREATE_HANDOFF_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+export function clearCreateHandoff() {
+  try {
+    sessionStorage.removeItem(CREATE_HANDOFF_KEY)
+  } catch {
+    // ignore storage failures
+  }
 }
 
 export async function stashFromTracks(

@@ -5,10 +5,13 @@ import { useAuth } from '../../auth/AuthProvider'
 import { useLocale } from '../../i18n/locale'
 import { rememberReturnPath } from '../../lib/authReturn'
 import {
+  clearCreateHandoff,
   clearCreateStash,
   deleteCreateProject,
   deleteCreateTrack,
+  hasCreateHandoff,
   loadCreateProject,
+  markCreateHandoff,
   readCreateStash,
   isProjectLimitError,
   saveCreateNames,
@@ -403,8 +406,17 @@ export function CreateBackingView() {
         return
       }
 
+      if (!hasCreateHandoff()) {
+        void clearCreateStash()
+        return
+      }
+
       const stash = await readCreateStash()
-      if (cancelled || !stash?.tracks.length) return
+      if (cancelled) return
+      if (!stash?.tracks.length) {
+        clearCreateHandoff()
+        return
+      }
       const ctx = ctxRef.current ?? new AudioContext()
       ctxRef.current = ctx
       const next = await sessionTracksFromAudio(
@@ -427,6 +439,8 @@ export function CreateBackingView() {
       setProjectNotes(stash.notes ?? '')
       setTracks(next)
       setNotesReady(true)
+      clearCreateHandoff()
+      void clearCreateStash()
     }
 
     void restore()
@@ -1194,6 +1208,7 @@ export function CreateBackingView() {
       setSavedNameFingerprint(nameFingerprint(nextTracks))
       setSaveNotice(t.savedProject)
       setSaveNoticeAt(Date.now())
+      clearCreateHandoff()
       await clearCreateStash()
       if (routeProjectId !== saved.id) {
         skipBlockRef.current = true
@@ -1220,6 +1235,7 @@ export function CreateBackingView() {
     if (!user) {
       try {
         await stashCreateSession(await stashFromTracks(tracksRef.current, projectId, projectTitle, projectNotes))
+        markCreateHandoff()
       } catch {
         setSaveError(t.saveFailed)
         return
@@ -2008,7 +2024,7 @@ export function CreateBackingView() {
                             </button>
                             <span
                               role="tooltip"
-                              className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1 hidden w-max max-w-44 -translate-x-1/2 rounded-md border border-line bg-paper px-2 py-1 text-center text-[11px] leading-snug text-ink shadow-sm group-hover/loop:block group-focus-within/loop:block"
+                              className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1 hidden w-max max-w-44 -translate-x-1/2 rounded-md border border-line bg-paper px-2 py-1 text-center text-[11px] leading-snug text-ink shadow-sm group-hover/loop:block group-has-[:focus-visible]/loop:block"
                             >
                               {t.markTrackLoop}
                             </span>
@@ -2271,7 +2287,11 @@ export function CreateBackingView() {
           stayLabel={t.leaveStay}
           leaveLabel={t.leaveLeave}
           onStay={() => blocker.reset()}
-          onLeave={() => blocker.proceed()}
+          onLeave={() => {
+            clearCreateHandoff()
+            void clearCreateStash()
+            blocker.proceed()
+          }}
         />
       )}
 
