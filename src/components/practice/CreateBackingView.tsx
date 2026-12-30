@@ -726,7 +726,13 @@ export function CreateBackingView() {
     setRecordMenuOpen(false)
     setError(null)
     cancelTrackEdit()
-    stopAllPlayback()
+    if (monitor) stopAllPlayback()
+    if (!monitor) {
+      stopLiveLoop()
+      stopMixLoop()
+      stopPreview()
+      stopTrackPlayback(false)
+    }
     overdubMutedRef.current = false
 
     if (!isRecordingSupported()) {
@@ -787,8 +793,11 @@ export function CreateBackingView() {
     }
 
     if (!overdub) return
-    if (!monitor) applyRecordMutes()
-    overdubMutedRef.current = !monitor
+    if (!monitor) {
+      applyRecordMutes()
+      overdubMutedRef.current = true
+      return
+    }
     try {
       await startPlayAll(0)
     } catch {
@@ -1605,7 +1614,7 @@ export function CreateBackingView() {
 
           {phase === 'idle' && (
             <div className="pointer-events-none absolute inset-0 grid place-items-center">
-              <div ref={recordMenuRef} className="pointer-events-auto relative flex flex-col items-center gap-2">
+              <div ref={recordMenuRef} className="pointer-events-auto relative flex w-full flex-col items-center gap-2 px-4">
                 <div className="flex items-center overflow-hidden rounded-full bg-clay text-paper shadow-sm transition-colors group-hover:bg-ink">
                   <button
                     type="button"
@@ -1669,20 +1678,20 @@ export function CreateBackingView() {
                     </button>
                   </div>
                 )}
-                <span className="max-w-72 text-center text-xs text-ink/50 transition-colors group-hover:text-ink/70">{idleHint}</span>
+                <span className="max-w-[30rem] text-center text-xs text-ink/50 transition-colors group-hover:text-ink/70">{idleHint}</span>
               </div>
             </div>
           )}
 
           {phase === 'recording' && (
             <div className="pointer-events-none absolute inset-0 grid place-items-center">
-              <div className="flex flex-col items-center gap-2">
+              <div className="flex w-full flex-col items-center gap-2 px-4">
                 <span className="grid size-12 place-items-center rounded-full bg-ink text-paper shadow-sm transition-colors group-hover:bg-clay">
                   <StopIcon />
                 </span>
                 <span className="rounded-full bg-sand/80 px-2 py-0.5 text-xs text-ink/60 transition-colors group-hover:text-ink/75">{t.spaceHint}</span>
                 {tracks.length > 0 && !recordMuted && (
-                  <span className="max-w-72 text-center text-xs text-ink/50 transition-colors group-hover:text-ink/70">{t.recordHeadphonesHint}</span>
+                  <span className="max-w-[30rem] text-center text-xs text-ink/50 transition-colors group-hover:text-ink/70">{t.recordHeadphonesHint}</span>
                 )}
               </div>
             </div>
