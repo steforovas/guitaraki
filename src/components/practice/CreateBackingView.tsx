@@ -177,6 +177,7 @@ export function CreateBackingView() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [recordMenuOpen, setRecordMenuOpen] = useState(false)
   const [recordMuted, setRecordMuted] = useState(false)
+  const [recordLoop, setRecordLoop] = useState(false)
 
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -217,6 +218,7 @@ export function CreateBackingView() {
   const phaseRef = useRef(phase)
   const overdubMutedRef = useRef(false)
   const recordMutedRef = useRef(false)
+  const recordLoopRef = useRef(false)
   const recordMuteSnapshotRef = useRef<Map<string, boolean> | null>(null)
   const startRecordingRef = useRef<(monitor?: boolean) => Promise<void>>(async () => {})
   const stopRecordingRef = useRef<() => void>(() => {})
@@ -276,6 +278,10 @@ export function CreateBackingView() {
   useEffect(() => {
     recordMutedRef.current = recordMuted
   }, [recordMuted])
+
+  useEffect(() => {
+    recordLoopRef.current = recordLoop
+  }, [recordLoop])
 
   useEffect(() => {
     if (authLoading) return
@@ -983,6 +989,10 @@ export function CreateBackingView() {
           playAllRemainingRef.current -= 1
           if (playAllRemainingRef.current > 0) return
           haltVoices()
+          if (phaseRef.current === 'recording' && recordLoopRef.current) {
+            void startPlayAllRef.current(0)
+            return
+          }
           if (mixLoopRef.current && phaseRef.current !== 'recording') {
             void startPlayAllRef.current(0)
             return
@@ -1336,7 +1346,10 @@ export function CreateBackingView() {
       const next = current.filter((track) => track.id !== id)
       tracksRef.current = next
       clampMixTime(next)
-      if (next.length === 0) setRecordMuted(false)
+      if (next.length === 0) {
+        setRecordMuted(false)
+        setRecordLoop(false)
+      }
       return next
     })
   }
@@ -1448,19 +1461,30 @@ export function CreateBackingView() {
   const shownTotal = phase === 'review' ? duration : elapsed
   const overdubIdle = tracks.length > 0
   const mutedArmed = overdubIdle && recordMuted
-  const idleAction = overdubIdle ? (mutedArmed ? t.record : t.playRecord) : t.record
-  const idleHint = overdubIdle ? (mutedArmed ? t.recordMutedHint : t.playRecordHint) : t.spaceHint
+  const loopArmed = overdubIdle && recordLoop
+  const idleAction = overdubIdle ? (mutedArmed ? t.record : loopArmed ? t.loopRecord : t.playRecord) : t.record
+  const idleHint = overdubIdle ? (mutedArmed ? t.recordMutedHint : loopArmed ? t.recordLoopHint : t.playRecordHint) : t.spaceHint
 
   function toggleRecordMuted() {
     const next = !recordMuted
     setRecordMenuOpen(false)
     setRecordMuted(next)
+    if (next) setRecordLoop(false)
     overdubMutedRef.current = next
     for (const voice of trackVoicesRef.current) {
       const track = tracksRef.current.find((item) => item.id === voice.id)
       if (!track) continue
       voice.gain.gain.value = next ? 0 : trackGain(track)
     }
+  }
+
+  function toggleRecordLoop() {
+    const next = !recordLoop
+    setRecordMenuOpen(false)
+    setRecordLoop(next)
+    if (!next) return
+    setRecordMuted(false)
+    overdubMutedRef.current = false
   }
 
   return (
@@ -1543,7 +1567,7 @@ export function CreateBackingView() {
                   >
                     {overdubIdle ? (
                       <span className="flex items-center gap-0.5">
-                        {mutedArmed ? <MuteIcon /> : <PlayIcon />}
+                        {mutedArmed ? <MuteIcon /> : loopArmed ? <LoopIcon /> : <PlayIcon />}
                         <RecordIcon />
                       </span>
                     ) : (
@@ -1582,6 +1606,17 @@ export function CreateBackingView() {
                     >
                       <MuteIcon />
                       {t.recordMuted}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={loopArmed}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={toggleRecordLoop}
+                      className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-ink hover:bg-sand ${loopArmed ? 'bg-sand' : ''}`}
+                    >
+                      <LoopIcon />
+                      {t.recordLoop}
                     </button>
                   </div>
                 )}
