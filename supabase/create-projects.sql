@@ -81,3 +81,35 @@ create policy "users manage own create track files"
     bucket_id = 'create-tracks'
     and (storage.foldername(name))[1] = auth.uid()::text
   );
+
+-- free accounts can keep 10 saved create projects.
+create or replace function public.enforce_create_project_limit()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  project_count integer;
+begin
+  perform pg_advisory_xact_lock(hashtext(new.user_id::text));
+
+  select count(*) into project_count
+  from public.create_projects
+  where user_id = new.user_id;
+
+  if project_count >= 10 then
+    raise exception 'project_limit'
+      using errcode = 'P0001';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.enforce_create_project_limit() from public, anon, authenticated;
+
+drop trigger if exists create_projects_limit on public.create_projects;
+
+create trigger create_projects_limit
+  before insert on public.create_projects
+  for each row execute function public.enforce_create_project_limit();

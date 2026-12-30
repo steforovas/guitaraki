@@ -205,6 +205,16 @@ export function ChevronDownIcon() {
   )
 }
 
+export function InfoIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+      <circle cx="7" cy="7" r="5.2" fill="none" stroke="currentColor" strokeWidth="1.4" />
+      <path d="M7 6.2v3.4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="7" cy="4.4" r="0.7" fill="currentColor" />
+    </svg>
+  )
+}
+
 export function BackIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">

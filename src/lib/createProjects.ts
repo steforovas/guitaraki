@@ -6,6 +6,21 @@ const STASH_DB = 'guitaraki-create'
 const STASH_STORE = 'pending'
 const STASH_KEY = 'session'
 
+export const MAX_CREATE_PROJECTS = 10
+
+export class ProjectLimitError extends Error {
+  constructor() {
+    super('project_limit')
+    this.name = 'ProjectLimitError'
+  }
+}
+
+export function isProjectLimitError(error: unknown) {
+  if (error instanceof ProjectLimitError) return true
+  if (!error || typeof error !== 'object' || !('message' in error)) return false
+  return String(error.message).includes('project_limit')
+}
+
 export type SavedProjectSummary = {
   id: string
   title: string
@@ -161,6 +176,14 @@ export async function listCreateProjects() {
   }))
 }
 
+export async function countCreateProjects() {
+  if (!supabase) return 0
+
+  const { count, error } = await supabase.from('create_projects').select('id', { count: 'exact', head: true })
+  if (error) throw error
+  return count ?? 0
+}
+
 export async function loadCreateProject(projectId: string): Promise<LoadedProject | null> {
   if (!supabase) return null
 
@@ -228,6 +251,11 @@ export async function saveCreateProject({
 }) {
   if (!supabase) throw new Error('unavailable')
 
+  if (!projectId) {
+    const used = await countCreateProjects()
+    if (used >= MAX_CREATE_PROJECTS) throw new ProjectLimitError()
+  }
+
   const id = projectId ?? crypto.randomUUID()
   const now = new Date().toISOString()
 
@@ -238,7 +266,10 @@ export async function saveCreateProject({
     notes,
     updated_at: now,
   })
-  if (projectError) throw projectError
+  if (projectError) {
+    if (isProjectLimitError(projectError)) throw new ProjectLimitError()
+    throw projectError
+  }
 
   const { data: existingRows, error: existingError } = await supabase
     .from('create_tracks')
