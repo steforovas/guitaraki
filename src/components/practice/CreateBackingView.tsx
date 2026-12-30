@@ -52,6 +52,7 @@ import {
   PlayIcon,
   PlusIcon,
   RecordIcon,
+  RevertIcon,
   SkipStartIcon,
   StopIcon,
 } from '../icons'
@@ -194,6 +195,13 @@ function trackDisplayName(track: SessionTrack, index: number, fallback: string) 
   return fallback.replace('{n}', String(index + 1))
 }
 
+let heldHistory: { projectId: string; stack: SessionTrack[][] } | null = null
+
+function peekHeldHistory(projectId: string | undefined) {
+  if (!projectId || heldHistory?.projectId !== projectId) return null
+  return heldHistory.stack
+}
+
 async function sessionTracksFromAudio(
   ctx: AudioContext,
   items: {
@@ -287,6 +295,7 @@ export function CreateBackingView() {
   const [recordMenuOpen, setRecordMenuOpen] = useState(false)
   const [recordMuted, setRecordMuted] = useState(false)
   const [trackMenuId, setTrackMenuId] = useState<string | null>(null)
+  const [historyLength, setHistoryLength] = useState(() => peekHeldHistory(routeProjectId)?.length ?? 0)
 
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -338,6 +347,7 @@ export function CreateBackingView() {
   const leaveOpenRef = useRef(false)
   const skipBlockRef = useRef(false)
   const loadedProjectRef = useRef<string | null>(null)
+  const historyRef = useRef<SessionTrack[][]>(peekHeldHistory(routeProjectId) ?? [])
 
   const hasUnsaved =
     (tracks.length > 0 &&
@@ -441,6 +451,12 @@ export function CreateBackingView() {
         setProjectNotes(loaded.notes)
         setSavedNotes(loaded.notes)
         setTracks(next)
+        if (peekHeldHistory(loaded.id)) {
+          heldHistory = null
+        } else {
+          historyRef.current = []
+          setHistoryLength(0)
+        }
         if (next.length > 0) setNotesReady(true)
         setSavedMixFingerprint(mixFingerprint(next))
         setSavedNameFingerprint(nameFingerprint(next))
@@ -480,6 +496,8 @@ export function CreateBackingView() {
       setProjectTitle(stash.title)
       setProjectNotes(stash.notes ?? '')
       setTracks(next)
+      historyRef.current = []
+      setHistoryLength(0)
       setNotesReady(true)
       clearCreateHandoff()
       void clearCreateStash()
@@ -782,6 +800,35 @@ export function CreateBackingView() {
     stopTrackPlayback()
   }
 
+  function cloneTracks(current: SessionTrack[]) {
+    return current.map((track) => ({ ...track }))
+  }
+
+  function pushHistory() {
+    historyRef.current = [...historyRef.current, cloneTracks(tracksRef.current)]
+    setHistoryLength(historyRef.current.length)
+  }
+
+  function revertLast() {
+    if (historyRef.current.length === 0) return
+    if (saving || deleting || phaseRef.current === 'recording' || phaseRef.current === 'decoding') return
+
+    stopAllPlayback()
+    cancelTrackEdit()
+    setTrackMenuId(null)
+
+    const previous = historyRef.current[historyRef.current.length - 1]
+    historyRef.current = historyRef.current.slice(0, -1)
+    setHistoryLength(historyRef.current.length)
+
+    const next = cloneTracks(previous)
+    tracksRef.current = next
+    setTracks(next)
+    clampMixTime(next)
+    if (next.length === 0) setRecordMuted(false)
+    setSaveNotice(null)
+  }
+
   function draw() {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -1069,6 +1116,7 @@ export function CreateBackingView() {
     if (!buffer || phase !== 'review') return
 
     stopAllPlayback()
+    pushHistory()
     const ctx = ensureContext()
     const playback = playbackFromTrim(ctx, buffer, startRef.current, endRef.current, 1)
     const next: SessionTrack = {
@@ -1266,6 +1314,7 @@ export function CreateBackingView() {
       clearCreateHandoff()
       await clearCreateStash()
       if (routeProjectId !== saved.id) {
+        heldHistory = { projectId: saved.id, stack: historyRef.current }
         skipBlockRef.current = true
         navigate(`/projects/${saved.id}`, { replace: true })
       }
@@ -1498,7 +1547,11 @@ export function CreateBackingView() {
   function confirmTrackEdit() {
     const id = editingTrackIdRef.current
     if (!id) return
-    applyTrackTrim(id, editStartRef.current, editEndRef.current)
+    const track = tracksRef.current.find((item) => item.id === id)
+    const start = editStartRef.current
+    const end = editEndRef.current
+    if (track && (track.start !== start || track.end !== end)) pushHistory()
+    applyTrackTrim(id, start, end)
     editingTrackIdRef.current = null
     setEditingTrackId(null)
   }
@@ -1537,6 +1590,7 @@ export function CreateBackingView() {
       setSavedNameFingerprint((current) => dropTrackFingerprint(current, id))
     }
 
+    pushHistory()
     setTracks((current) => {
       const next = current.filter((track) => track.id !== id)
       tracksRef.current = next
@@ -1552,6 +1606,9 @@ export function CreateBackingView() {
     if (editingTrackIdRef.current === id) cancelTrackEdit()
     const ctx = ensureContext()
     const copies = clampRepeatCount(repeatCount)
+    const currentTrack = tracksRef.current.find((track) => track.id === id)
+    if (currentTrack && currentTrack.repeatCount === copies) return
+    pushHistory()
     setTracks((current) => {
       const next = current.map((track) => {
         if (track.id !== id) return track
@@ -1952,13 +2009,13 @@ export function CreateBackingView() {
         )}
       </section>
 
-      {tracks.length > 0 && (
+      {(tracks.length > 0 || historyLength > 0) && (
         <section className="mt-6">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => void togglePlayAll()}
-              disabled={saving}
+              disabled={saving || tracks.length === 0}
               aria-label={playingAll ? t.pauseAll : t.playAll}
               className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay disabled:opacity-40"
             >
@@ -1967,7 +2024,7 @@ export function CreateBackingView() {
             <button
               type="button"
               onClick={() => void goToStart()}
-              disabled={saving}
+              disabled={saving || tracks.length === 0}
               aria-label={t.goToStart}
               className="grid size-9 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 disabled:opacity-40"
             >
@@ -1976,7 +2033,7 @@ export function CreateBackingView() {
             <button
               type="button"
               onClick={() => setMixLoop((current) => !current)}
-              disabled={saving || phase === 'recording' || phase === 'decoding'}
+              disabled={saving || tracks.length === 0 || phase === 'recording' || phase === 'decoding'}
               aria-pressed={mixLoop}
               aria-label={t.loop}
               className={`grid size-9 shrink-0 place-items-center rounded-full transition-colors ${
@@ -1984,6 +2041,21 @@ export function CreateBackingView() {
               } disabled:opacity-40`}
             >
               <LoopIcon />
+            </button>
+            <button
+              type="button"
+              onClick={revertLast}
+              disabled={
+                historyLength === 0 ||
+                saving ||
+                deleting ||
+                phase === 'recording' ||
+                phase === 'decoding'
+              }
+              className="ml-1 inline-flex items-center gap-2 rounded-full border border-line bg-sand px-3 py-1.5 text-sm text-ink transition-colors hover:border-ink/30 disabled:opacity-40"
+            >
+              <RevertIcon />
+              {t.revert}
             </button>
             <button
               type="button"

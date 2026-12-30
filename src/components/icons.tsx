@@ -243,3 +243,25 @@ export function BackIcon() {
     </svg>
   )
 }
+
+export function RevertIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+      <path
+        d="M4.1 5.6H9.2A3.1 3.1 0 1 1 6.1 10.4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+      />
+      <path
+        d="M5.8 3.4 3.4 5.6l2.4 2.2"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.45"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
