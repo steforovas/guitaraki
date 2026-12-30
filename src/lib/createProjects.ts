@@ -1,4 +1,4 @@
-import { encodeTrackAudio } from './encodeTrack'
+import { encodeTrackAudio, encodedFromBlob } from './encodeTrack'
 import { supabase } from './supabase'
 
 const BUCKET = 'create-tracks'
@@ -31,6 +31,7 @@ export type SessionTrackInput = {
   id: string
   name: string | null
   source: AudioBuffer
+  blob?: Blob
   start: number
   end: number
   volume: number
@@ -140,7 +141,7 @@ export async function stashFromTracks(
 ): Promise<StashedSession> {
   const stashed = []
   for (const track of tracks) {
-    const encoded = await encodeTrackAudio(track.source)
+    const encoded = track.blob ? encodedFromBlob(track.blob) : await encodeTrackAudio(track.source)
     stashed.push({
       id: track.id,
       name: track.name,
@@ -282,14 +283,20 @@ export async function saveCreateProject({
   const nextIds = new Set(tracks.map((track) => track.id))
   const stalePaths = existing.filter((row) => !nextIds.has(row.id)).map((row) => row.storage_path)
 
+  const savedTracks: { id: string; blob: Blob }[] = []
+
   for (const [position, track] of tracks.entries()) {
-    const encoded = await encodeTrackAudio(track.source)
-    const storagePath = trackPath(userId, id, track.id, encoded.ext)
-    const { error: uploadError } = await supabase.storage.from(BUCKET).upload(storagePath, encoded.blob, {
-      upsert: true,
-      contentType: encoded.mime,
-    })
-    if (uploadError) throw uploadError
+    const previousPath = existingById.get(track.id)
+    const encoded = track.blob ? encodedFromBlob(track.blob) : await encodeTrackAudio(track.source)
+    const storagePath = previousPath && track.blob ? previousPath : trackPath(userId, id, track.id, encoded.ext)
+
+    if (!previousPath || !track.blob || previousPath !== storagePath) {
+      const { error: uploadError } = await supabase.storage.from(BUCKET).upload(storagePath, encoded.blob, {
+        upsert: true,
+        contentType: encoded.mime,
+      })
+      if (uploadError) throw uploadError
+    }
 
     const { error: trackError } = await supabase.from('create_tracks').upsert({
       id: track.id,
@@ -304,8 +311,8 @@ export async function saveCreateProject({
     })
     if (trackError) throw trackError
 
-    const previousPath = existingById.get(track.id)
     if (previousPath && previousPath !== storagePath) stalePaths.push(previousPath)
+    savedTracks.push({ id: track.id, blob: encoded.blob })
   }
 
   const removedIds = existing.filter((row) => !nextIds.has(row.id)).map((row) => row.id)
@@ -319,7 +326,7 @@ export async function saveCreateProject({
     if (deleteFilesError) throw deleteFilesError
   }
 
-  return { id }
+  return { id, tracks: savedTracks }
 }
 
 export async function deleteCreateProject(projectId: string) {

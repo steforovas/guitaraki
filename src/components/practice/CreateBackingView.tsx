@@ -58,6 +58,7 @@ type SessionTrack = {
   id: string
   name: string | null
   source: AudioBuffer
+  blob?: Blob
   sourcePeaks: Float32Array
   sourceDuration: number
   start: number
@@ -108,6 +109,7 @@ async function sessionTracksFromAudio(
       id: item.id,
       name: item.name?.trim() ? item.name.trim() : null,
       source,
+      blob: item.blob,
       sourcePeaks: peaksFromBuffer(source, WAVE_BUCKETS),
       sourceDuration: source.duration,
       start,
@@ -139,6 +141,7 @@ export function CreateBackingView() {
   const [start, setStart] = useState(0)
   const [end, setEnd] = useState(0)
   const [playing, setPlaying] = useState(false)
+  const [reviewLoop, setReviewLoop] = useState(false)
   const [playhead, setPlayhead] = useState(0)
   const [peaks, setPeaks] = useState<Float32Array>(() => new Float32Array(0))
   const [tracks, setTracks] = useState<SessionTrack[]>([])
@@ -199,6 +202,7 @@ export function CreateBackingView() {
   const mixTimeRef = useRef(0)
   const mixCuedRef = useRef(false)
   const mixLoopRef = useRef(false)
+  const reviewLoopRef = useRef(false)
   const mixOffsetRef = useRef(0)
   const dragRef = useRef<Handle | null>(null)
   const mountedRef = useRef(true)
@@ -219,6 +223,7 @@ export function CreateBackingView() {
   const stopRecordingRef = useRef<() => void>(() => {})
   const startPlayAllRef = useRef<(offset: number) => Promise<void>>(async () => {})
   const startTrackPlayRef = useRef<(track: SessionTrack, offset: number) => Promise<void>>(async () => {})
+  const startPreviewRef = useRef<(offset: number) => Promise<void>>(async () => {})
   const leaveOpenRef = useRef(false)
   const skipBlockRef = useRef(false)
   const loadedProjectRef = useRef<string | null>(null)
@@ -386,6 +391,10 @@ export function CreateBackingView() {
   }, [mixLoop])
 
   useEffect(() => {
+    reviewLoopRef.current = reviewLoop
+  }, [reviewLoop])
+
+  useEffect(() => {
     phaseRef.current = phase
   }, [phase])
 
@@ -398,6 +407,7 @@ export function CreateBackingView() {
     stopRecordingRef.current = stopRecording
     startPlayAllRef.current = startPlayAll
     startTrackPlayRef.current = startTrackPlay
+    startPreviewRef.current = startPreview
   })
 
   useEffect(() => {
@@ -619,6 +629,10 @@ export function CreateBackingView() {
 
     const next = playOffsetRef.current + (ctx.currentTime - playStartedAtRef.current)
     if (next >= endRef.current) {
+      if (reviewLoopRef.current) {
+        void startPreviewRef.current(startRef.current)
+        return
+      }
       setPlayhead(endRef.current)
       playheadRef.current = endRef.current
       stopPreview()
@@ -813,6 +827,10 @@ export function CreateBackingView() {
     source.onended = () => {
       if (sourceRef.current !== source) return
       sourceRef.current = null
+      if (reviewLoopRef.current) {
+        void startPreviewRef.current(startRef.current)
+        return
+      }
       setPlaying(false)
       setPlayhead(startRef.current)
       playheadRef.current = startRef.current
@@ -1047,13 +1065,17 @@ export function CreateBackingView() {
         userId: user.id,
         tracks: current,
       })
+      const blobById = new Map(saved.tracks.map((track) => [track.id, track.blob]))
+      const nextTracks = current.map((track) => ({ ...track, blob: blobById.get(track.id) ?? track.blob }))
+      tracksRef.current = nextTracks
+      setTracks(nextTracks)
       loadedProjectRef.current = saved.id
       setProjectId(saved.id)
       setProjectTitle(title)
       setSavedTitle(title)
       setSavedNotes(projectNotes)
-      setSavedMixFingerprint(mixFingerprint(current))
-      setSavedNameFingerprint(nameFingerprint(current))
+      setSavedMixFingerprint(mixFingerprint(nextTracks))
+      setSavedNameFingerprint(nameFingerprint(nextTracks))
       setSaveNotice(t.savedProject)
       setSaveNoticeAt(Date.now())
       await clearCreateStash()
@@ -1642,6 +1664,17 @@ export function CreateBackingView() {
                   className="grid size-12 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30"
                 >
                   <SkipStartIcon />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReviewLoop((current) => !current)}
+                  aria-pressed={reviewLoop}
+                  aria-label={t.loop}
+                  className={`grid size-12 shrink-0 place-items-center rounded-full transition-colors ${
+                    reviewLoop ? 'bg-ink text-paper' : 'border border-line bg-sand text-ink hover:border-ink/30'
+                  }`}
+                >
+                  <LoopIcon />
                 </button>
               </div>
             )}
