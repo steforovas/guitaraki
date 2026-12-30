@@ -44,6 +44,7 @@ import {
   CloseIcon,
   EditIcon,
   LoopIcon,
+  MoreIcon,
   MuteIcon,
   PauseIcon,
   PlayIcon,
@@ -51,7 +52,6 @@ import {
   RecordIcon,
   SkipStartIcon,
   StopIcon,
-  TrashIcon,
 } from '../icons'
 
 type Phase = 'idle' | 'recording' | 'decoding' | 'review'
@@ -243,6 +243,7 @@ export function CreateBackingView() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [recordMenuOpen, setRecordMenuOpen] = useState(false)
   const [recordMuted, setRecordMuted] = useState(false)
+  const [trackMenuId, setTrackMenuId] = useState<string | null>(null)
 
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -631,6 +632,28 @@ export function CreateBackingView() {
       document.removeEventListener('keydown', onKey)
     }
   }, [recordMenuOpen])
+
+  useEffect(() => {
+    if (!trackMenuId) return
+
+    function onPointer(event: PointerEvent) {
+      const target = event.target
+      if (target instanceof HTMLElement && target.closest('[data-track-menu]')) return
+      setTrackMenuId(null)
+    }
+
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      setTrackMenuId(null)
+    }
+
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [trackMenuId])
 
   function ensureContext() {
     const ctx = ctxRef.current ?? new AudioContext()
@@ -1404,6 +1427,7 @@ export function CreateBackingView() {
 
   function startTrackEdit(track: SessionTrack) {
     stopAllPlayback()
+    setTrackMenuId(null)
     if (editingTrackIdRef.current === track.id) return
     cancelTrackEdit()
     editingTrackIdRef.current = track.id
@@ -1417,6 +1441,7 @@ export function CreateBackingView() {
   async function deleteTrack(id: string) {
     if (saving || deleting) return
     stopAllPlayback()
+    setTrackMenuId(null)
     if (editingTrackIdRef.current === id) cancelTrackEdit()
 
     if (projectId) {
@@ -1942,9 +1967,9 @@ export function CreateBackingView() {
                   <li key={track.id}>
                     <article className="flex items-stretch gap-3 pr-3 sm:gap-4 sm:pr-4">
                       <div
-                        className={`my-1 flex w-52 shrink-0 flex-col gap-2 rounded-md px-2 py-2 sm:w-60 sm:px-3 ${
-                          track.looped ? 'bg-sea/15' : 'bg-paper'
-                        }`}
+                        className={`relative my-1 flex w-52 shrink-0 flex-col gap-2 overflow-visible rounded-md px-2 py-2 sm:w-60 sm:px-3 ${
+                          trackMenuId === track.id ? 'z-20' : 'hover:z-20'
+                        } ${track.looped ? 'bg-sea/15' : 'bg-paper'}`}
                       >
                         <div className="flex items-center gap-1.5">
                           <div className="min-w-0 flex-1">
@@ -1958,20 +1983,28 @@ export function CreateBackingView() {
                               onCommit={(next) => updateTrack(track.id, { name: next })}
                             />
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => toggleTrackLoop(track.id)}
-                            disabled={saving || phase !== 'idle'}
-                            aria-pressed={track.looped}
-                            aria-label={`${t.loop} ${label}`}
-                            className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10px] leading-none transition-colors disabled:opacity-40 ${
-                              track.looped
-                                ? 'bg-sea text-paper'
-                                : 'border border-line bg-sand text-ink/70 hover:border-ink/30'
-                            }`}
-                          >
-                            {t.loop}
-                          </button>
+                          <div className="group/loop relative shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => toggleTrackLoop(track.id)}
+                              disabled={saving || phase !== 'idle'}
+                              aria-pressed={track.looped}
+                              aria-label={`${t.markTrackLoop} ${label}`}
+                              className={`grid size-6 place-items-center rounded-full transition-colors disabled:opacity-40 [&_svg]:size-3 ${
+                                track.looped
+                                  ? 'bg-sea text-paper'
+                                  : 'border border-line bg-sand text-ink/70 hover:border-ink/30'
+                              }`}
+                            >
+                              <LoopIcon />
+                            </button>
+                            <span
+                              role="tooltip"
+                              className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1 hidden w-max max-w-44 -translate-x-1/2 rounded-md border border-line bg-paper px-2 py-1 text-center text-[11px] leading-snug text-ink shadow-sm group-hover/loop:block group-focus-within/loop:block"
+                            >
+                              {t.markTrackLoop}
+                            </span>
+                          </div>
                           {editing ? (
                             <div className="flex animate-pop items-center gap-1.5">
                               <button
@@ -1992,25 +2025,43 @@ export function CreateBackingView() {
                               </button>
                             </div>
                           ) : (
-                            <button
-                              type="button"
-                              onClick={() => startTrackEdit(track)}
-                              disabled={saving}
-                              aria-label={`${t.editTrack} ${label}`}
-                              className="grid size-6 shrink-0 animate-pop place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 disabled:opacity-40 [&_svg]:size-3"
-                            >
-                              <EditIcon />
-                            </button>
+                            <div className="relative shrink-0" data-track-menu="">
+                              <button
+                                type="button"
+                                aria-label={`${t.trackMenu} ${label}`}
+                                aria-haspopup="menu"
+                                aria-expanded={trackMenuId === track.id}
+                                disabled={saving || deleting}
+                                onClick={() => setTrackMenuId((current) => (current === track.id ? null : track.id))}
+                                className="grid size-6 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 disabled:opacity-40 [&_svg]:size-3"
+                              >
+                                <MoreIcon />
+                              </button>
+                              {trackMenuId === track.id && (
+                                <div
+                                  role="menu"
+                                  className="absolute top-full right-0 z-20 mt-1 min-w-28 rounded-md border border-line bg-paper py-1 shadow-sm"
+                                >
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => startTrackEdit(track)}
+                                    className="block w-full px-3 py-1.5 text-left text-sm text-ink hover:bg-sand"
+                                  >
+                                    {t.editTrack}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={() => void deleteTrack(track.id)}
+                                    className="block w-full px-3 py-1.5 text-left text-sm text-ink hover:bg-sand"
+                                  >
+                                    {t.deleteTrack}
+                                  </button>
+                                </div>
+                              )}
+                            </div>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => void deleteTrack(track.id)}
-                            disabled={saving || deleting}
-                            aria-label={`${t.deleteTrack} ${label}`}
-                            className="grid size-6 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 disabled:opacity-40 [&_svg]:size-3"
-                          >
-                            <TrashIcon />
-                          </button>
                         </div>
                         <div className="flex items-center gap-2">
                           <button
