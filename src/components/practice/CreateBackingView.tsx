@@ -1520,6 +1520,8 @@ export function CreateBackingView() {
   const overdubIdle = tracks.length > 0
   const mutedArmed = overdubIdle && recordMuted
   const loopArmed = overdubIdle && recordLoop
+  const recordingLoopOn = phase === 'recording' && loopArmed
+  const loopButtonOn = phase === 'recording' ? recordingLoopOn : mixLoop
   const idleAction = overdubIdle ? (mutedArmed ? t.record : loopArmed ? t.loopRecord : t.playRecord) : t.record
   const idleHint = overdubIdle ? (mutedArmed ? t.recordMutedHint : loopArmed ? t.recordLoopHint : t.playRecordHint) : t.spaceHint
 
@@ -1827,12 +1829,18 @@ export function CreateBackingView() {
             </button>
             <button
               type="button"
-              onClick={() => setMixLoop((current) => !current)}
+              onClick={() => {
+                if (phase === 'recording') {
+                  toggleRecordLoop()
+                  return
+                }
+                setMixLoop((current) => !current)
+              }}
               disabled={saving}
-              aria-pressed={mixLoop}
+              aria-pressed={loopButtonOn}
               aria-label={t.loop}
               className={`grid size-9 shrink-0 place-items-center rounded-full transition-colors ${
-                mixLoop ? 'bg-ink text-paper' : 'border border-line bg-sand text-ink hover:border-ink/30'
+                loopButtonOn ? 'bg-ink text-paper' : 'border border-line bg-sand text-ink hover:border-ink/30'
               } disabled:opacity-40`}
             >
               <LoopIcon />
