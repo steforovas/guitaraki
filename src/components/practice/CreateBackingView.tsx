@@ -588,7 +588,9 @@ export function CreateBackingView() {
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.code !== 'Space' && event.key !== ' ') return
+      const isSpace = event.code === 'Space' || event.key === ' '
+      const isEnter = event.key === 'Enter'
+      if (!isSpace && !isEnter) return
       if (event.repeat) return
       if (leaveOpenRef.current) return
 
@@ -596,6 +598,7 @@ export function CreateBackingView() {
       if (target instanceof HTMLElement) {
         const tag = target.tagName
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return
+        if (isEnter && target.closest('button, a, [role="menuitem"], [role="menuitemcheckbox"]')) return
       }
 
       if (phaseRef.current === 'idle') {
@@ -787,6 +790,7 @@ export function CreateBackingView() {
   }
 
   async function startRecording(monitor = true) {
+    if (phaseRef.current !== 'idle') return
     setRecordMenuOpen(false)
     setError(null)
     cancelTrackEdit()
@@ -1682,6 +1686,7 @@ export function CreateBackingView() {
             if (event.key !== 'Enter') return
             if ((event.target as HTMLElement).closest('button')) return
             event.preventDefault()
+            event.stopPropagation()
             if (phase === 'idle') {
               void startRecording(!(tracks.length > 0 && recordMuted))
               return
@@ -1957,6 +1962,7 @@ export function CreateBackingView() {
                 const editing = editingTrackId === track.id
                 const timelineDuration = mixTimeline
                 const leftoverRatio = Math.max(0, 1 - track.duration / timelineDuration)
+                const canAddCopy = track.duration < timelineDuration - 0.01 || track.looped
                 const compactConcat = leftoverRatio < 0.22
                 const editTimelineDuration = !editing
                   ? timelineDuration
@@ -2148,13 +2154,15 @@ export function CreateBackingView() {
                             aria-label={`${t.removeLoopCopy} ${label}`}
                             className="absolute top-1 z-10 grid size-6 place-items-center rounded-full border border-line bg-paper/90 text-ink shadow-sm transition-colors hover:border-ink/30 disabled:opacity-40 [&_svg]:size-3"
                             style={{
-                              right: `calc(${Math.max(0, ((timelineDuration - track.duration) / timelineDuration) * 100)}% + 0.28rem)`,
+                              right: `calc(${Math.max(0, ((timelineDuration - track.duration) / timelineDuration) * 100)}% + ${
+                                canAddCopy && leftoverRatio < 0.08 ? '2.15rem' : '0.28rem'
+                              })`,
                             }}
                           >
                             <CloseIcon />
                           </button>
                         )}
-                        {!editing && phase === 'idle' && track.duration < timelineDuration - 0.01 && (
+                        {!editing && phase === 'idle' && canAddCopy && (
                           <button
                             type="button"
                             onPointerDown={(event) => event.stopPropagation()}
@@ -2167,12 +2175,14 @@ export function CreateBackingView() {
                                 : 'inset-y-1 rounded-md px-2 text-center text-xs whitespace-nowrap'
                             }`}
                             style={
-                              compactConcat
-                                ? { left: `calc(${(track.duration / timelineDuration) * 100}% + 0.35rem)` }
-                                : {
-                                    left: `calc(${(track.duration / timelineDuration) * 100}% + 0.25rem)`,
-                                    right: '0.25rem',
-                                  }
+                              leftoverRatio < 0.01
+                                ? { right: '0.28rem' }
+                                : compactConcat
+                                  ? { left: `calc(${(track.duration / timelineDuration) * 100}% + 0.35rem)` }
+                                  : {
+                                      left: `calc(${(track.duration / timelineDuration) * 100}% + 0.25rem)`,
+                                      right: '0.25rem',
+                                    }
                             }
                           >
                             {compactConcat ? <PlusIcon /> : t.addLoopCopy}
