@@ -135,6 +135,47 @@ function fillLoopedTracks(ctx: AudioContext, tracks: SessionTrack[]) {
   })
 }
 
+function loopLanePeaks(track: SessionTrack) {
+  const copies = Math.max(1, track.repeatCount)
+  if (copies === 1 || track.peaks.length === 0) return track.peaks
+  const size = Math.max(1, Math.round(track.peaks.length / copies))
+  return track.peaks.subarray(0, size)
+}
+
+function tileLoopPeaks(loopPeaks: Float32Array, loopDuration: number, visualDuration: number) {
+  const peaks = new Float32Array(WAVE_BUCKETS)
+  if (loopPeaks.length === 0 || loopDuration <= 0 || visualDuration <= 0) return peaks
+
+  for (let i = 0; i < WAVE_BUCKETS; i += 1) {
+    const time = ((i + 0.5) / WAVE_BUCKETS) * visualDuration
+    const loopTime = time % loopDuration
+    const src = Math.min(loopPeaks.length - 1, Math.floor((loopTime / loopDuration) * loopPeaks.length))
+    peaks[i] = loopPeaks[src] ?? 0
+  }
+
+  return peaks
+}
+
+function liveLoopVisual(track: SessionTrack, timeline: number) {
+  const loopDuration = Math.max(0, track.end - track.start)
+  if (loopDuration <= 0) {
+    return {
+      loopDuration: track.duration / Math.max(1, track.repeatCount),
+      duration: track.duration,
+      repeatCount: track.repeatCount,
+      peaks: track.peaks,
+    }
+  }
+
+  const duration = Math.max(timeline, loopDuration)
+  return {
+    loopDuration,
+    duration,
+    repeatCount: Math.max(1, Math.ceil(duration / loopDuration - 1e-6)),
+    peaks: tileLoopPeaks(loopLanePeaks(track), loopDuration, duration),
+  }
+}
+
 function nameFingerprint(tracks: SessionTrack[]) {
   return tracks.map((track) => `${track.id}:${track.name ?? ''}`).join('|')
 }
@@ -1994,6 +2035,12 @@ export function CreateBackingView() {
                 const active = playingTrackId === track.id
                 const editing = editingTrackId === track.id
                 const timelineDuration = mixTimeline
+                const liveLoop = phase === 'recording' && track.looped && !editing
+                const liveVisual = liveLoop ? liveLoopVisual(track, timelineDuration) : null
+                const shownPeaks = editing ? track.sourcePeaks : (liveVisual?.peaks ?? track.peaks)
+                const shownDuration = editing ? track.sourceDuration : (liveVisual?.duration ?? track.duration)
+                const shownRepeatCount = liveVisual?.repeatCount ?? track.repeatCount
+                const shownLoopDuration = liveVisual?.loopDuration ?? track.duration / track.repeatCount
                 const canAddCopy = track.duration < timelineDuration - 0.01 || track.looped
                 const editTimelineDuration = !editing
                   ? timelineDuration
@@ -2142,8 +2189,8 @@ export function CreateBackingView() {
                         className={`relative min-w-0 flex-1 self-stretch ${editing ? 'min-h-28 overflow-visible' : 'min-h-16'}`}
                       >
                         <TrackWaveform
-                          peaks={editing ? track.sourcePeaks : track.peaks}
-                          duration={editing ? track.sourceDuration : track.duration}
+                          peaks={shownPeaks}
+                          duration={shownDuration}
                           timelineDuration={editTimelineDuration}
                           playheadTime={editing ? 0 : mixTime}
                           seekLabel={t.seekWaveform}
@@ -2156,12 +2203,15 @@ export function CreateBackingView() {
                           onTrim={moveTrackHandle}
                         />
                         {!editing &&
-                          track.repeatCount > 1 &&
-                          Array.from({ length: track.repeatCount - 1 }, (_, index) => {
+                          shownRepeatCount > 1 &&
+                          Array.from({ length: shownRepeatCount - 1 }, (_, index) => {
                             const copy = index + 1
-                            const loopDuration = track.duration / track.repeatCount
-                            const left = ((copy * loopDuration) / timelineDuration) * 100
-                            const width = (loopDuration / timelineDuration) * 100
+                            const loopDuration = shownLoopDuration
+                            const copyStart = copy * loopDuration
+                            const copyLength = Math.min(loopDuration, Math.max(0, shownDuration - copyStart))
+                            if (copyLength <= 0) return null
+                            const left = (copyStart / timelineDuration) * 100
+                            const width = (copyLength / timelineDuration) * 100
                             return (
                               <div
                                 key={`${track.id}-copy-${copy}`}
