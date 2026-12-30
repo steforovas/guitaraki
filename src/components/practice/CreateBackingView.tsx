@@ -1970,7 +1970,16 @@ export function CreateBackingView() {
 
             <div className="min-w-0 flex-1">
               <p className="font-display text-lg leading-tight text-ink">
-                {phase === 'recording' ? t.recording : phase === 'review' ? t.trimHint : t.decoding}
+                {phase === 'recording' ? (
+                  <>
+                    {t.recording}
+                    <span className="recording-dots" aria-hidden="true" />
+                  </>
+                ) : phase === 'review' ? (
+                  t.trimHint
+                ) : (
+                  t.decoding
+                )}
               </p>
               <p className="mt-1 text-xs text-ink/50">
                 {phase === 'review'
