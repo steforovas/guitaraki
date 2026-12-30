@@ -40,7 +40,6 @@ import {
   ChevronDownIcon,
   CloseIcon,
   EditIcon,
-  InfoIcon,
   LoopIcon,
   MuteIcon,
   PauseIcon,
@@ -1497,18 +1496,7 @@ export function CreateBackingView() {
             onCommit={renameProject}
           />
         </h1>
-        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink/65">
-          {t.createHint}{' '}
-          <button
-            type="button"
-            onClick={() => setLimitOpen(true)}
-            aria-label={t.projectLimitInfo}
-            aria-haspopup="dialog"
-            className="inline-grid size-6 translate-y-[-1px] place-items-center rounded-full border border-line bg-sand align-middle text-ink/55 transition-colors hover:border-ink/30 hover:text-ink"
-          >
-            <InfoIcon />
-          </button>
-        </p>
+        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink/65">{t.createHint}</p>
       </header>
 
       {loadError && (
