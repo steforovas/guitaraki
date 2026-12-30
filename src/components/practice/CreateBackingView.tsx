@@ -1889,6 +1889,11 @@ export function CreateBackingView() {
                 const timelineDuration = Math.max(...tracks.map((item) => item.duration), 0.01)
                 const leftoverRatio = Math.max(0, 1 - track.duration / timelineDuration)
                 const compactConcat = leftoverRatio < 0.22
+                const editTimelineDuration = !editing
+                  ? timelineDuration
+                  : track.repeatCount > 1
+                    ? Math.max(timelineDuration, track.sourceDuration)
+                    : track.sourceDuration
                 return (
                   <li key={track.id}>
                     <article className="flex items-stretch gap-3 pr-3 sm:gap-4 sm:pr-4">
@@ -1987,7 +1992,7 @@ export function CreateBackingView() {
                         <TrackWaveform
                           peaks={editing ? track.sourcePeaks : track.peaks}
                           duration={editing ? track.sourceDuration : track.duration}
-                          timelineDuration={editing ? track.sourceDuration : timelineDuration}
+                          timelineDuration={editTimelineDuration}
                           playheadTime={editing ? 0 : mixTime}
                           seekLabel={t.seekWaveform}
                           editing={editing}
@@ -2677,9 +2682,11 @@ function TrackWaveform({
   const wrapRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<Handle | null>(null)
   const durationRef = useRef(duration)
+  const timelineDurationRef = useRef(timelineDuration)
   const onTrimRef = useRef(onTrim)
 
   durationRef.current = duration
+  timelineDurationRef.current = timelineDuration
   onTrimRef.current = onTrim
 
   useEffect(() => {
@@ -2710,7 +2717,11 @@ function TrackWaveform({
     const wrap = wrapRef.current
     if (!wrap || durationRef.current <= 0) return 0
     const rect = wrap.getBoundingClientRect()
-    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width))
+    const contentRatio =
+      timelineDurationRef.current > 0 ? Math.min(1, durationRef.current / timelineDurationRef.current) : 1
+    const contentWidth = rect.width * contentRatio
+    if (contentWidth <= 0) return 0
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / contentWidth))
     return ratio * durationRef.current
   }
 
@@ -2763,6 +2774,7 @@ function TrackWaveform({
 
   const startRatio = duration > 0 ? trimStart / duration : 0
   const endRatio = duration > 0 ? trimEnd / duration : 1
+  const contentRatio = timelineDuration > 0 ? Math.min(1, duration / timelineDuration) : 1
 
   return (
     <div
@@ -2789,7 +2801,7 @@ function TrackWaveform({
         <>
           <TrimHandle
             label={startLabel}
-            ratio={startRatio}
+            ratio={startRatio * contentRatio}
             value={trimStart}
             duration={duration}
             onPointerDown={(event) => onHandlePointerDown('start', event)}
@@ -2799,7 +2811,7 @@ function TrackWaveform({
           />
           <TrimHandle
             label={endLabel}
-            ratio={endRatio}
+            ratio={endRatio * contentRatio}
             value={trimEnd}
             duration={duration}
             onPointerDown={(event) => onHandlePointerDown('end', event)}
