@@ -34,6 +34,7 @@ import {
 import {
   BackIcon,
   CheckIcon,
+  ChevronDownIcon,
   CloseIcon,
   EditIcon,
   LoopIcon,
@@ -125,6 +126,7 @@ export function CreateBackingView() {
   const location = useLocation()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
+  const recordMenuRef = useRef<HTMLDivElement>(null)
 
   const [phase, setPhase] = useState<Phase>('idle')
   const [error, setError] = useState<RecordError | null>(null)
@@ -160,6 +162,8 @@ export function CreateBackingView() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [recordMenuOpen, setRecordMenuOpen] = useState(false)
+  const [recordMuted, setRecordMuted] = useState(false)
 
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -198,6 +202,8 @@ export function CreateBackingView() {
   const mixDurationRef = useRef(0)
   const phaseRef = useRef(phase)
   const overdubMutedRef = useRef(false)
+  const recordMutedRef = useRef(false)
+  const recordMuteSnapshotRef = useRef<Map<string, boolean> | null>(null)
   const startRecordingRef = useRef<(monitor?: boolean) => Promise<void>>(async () => {})
   const stopRecordingRef = useRef<() => void>(() => {})
   const startPlayAllRef = useRef<(offset: number) => Promise<void>>(async () => {})
@@ -250,6 +256,10 @@ export function CreateBackingView() {
   useEffect(() => {
     tracksRef.current = tracks
   }, [tracks])
+
+  useEffect(() => {
+    recordMutedRef.current = recordMuted
+  }, [recordMuted])
 
   useEffect(() => {
     if (authLoading) return
@@ -483,8 +493,7 @@ export function CreateBackingView() {
 
       if (phaseRef.current === 'idle') {
         event.preventDefault()
-        const muted = target instanceof HTMLElement && Boolean(target.closest('[data-record-muted]'))
-        void startRecordingRef.current(!muted)
+        void startRecordingRef.current(!(tracksRef.current.length > 0 && recordMutedRef.current))
         return
       }
       if (phaseRef.current !== 'recording') return
@@ -495,6 +504,27 @@ export function CreateBackingView() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  useEffect(() => {
+    if (!recordMenuOpen) return
+
+    function onPointer(event: PointerEvent) {
+      if (recordMenuRef.current?.contains(event.target as Node)) return
+      setRecordMenuOpen(false)
+    }
+
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      setRecordMenuOpen(false)
+    }
+
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [recordMenuOpen])
 
   function ensureContext() {
     const ctx = ctxRef.current ?? new AudioContext()
@@ -599,7 +629,32 @@ export function CreateBackingView() {
     setPhase('idle')
   }
 
+  function applyRecordMutes() {
+    if (recordMuteSnapshotRef.current) return
+    const current = tracksRef.current
+    recordMuteSnapshotRef.current = new Map(current.map((track) => [track.id, track.muted]))
+    const next = current.map((track) => (track.muted ? track : { ...track, muted: true }))
+    tracksRef.current = next
+    setTracks(next)
+  }
+
+  function restoreRecordMutes() {
+    const snapshot = recordMuteSnapshotRef.current
+    if (!snapshot) return
+    recordMuteSnapshotRef.current = null
+    setTracks((current) => {
+      const next = current.map((track) => {
+        const previous = snapshot.get(track.id)
+        if (previous === undefined || track.muted === previous) return track
+        return { ...track, muted: previous }
+      })
+      tracksRef.current = next
+      return next
+    })
+  }
+
   async function startRecording(monitor = true) {
+    setRecordMenuOpen(false)
     setError(null)
     cancelTrackEdit()
     stopAllPlayback()
@@ -663,6 +718,7 @@ export function CreateBackingView() {
     }
 
     if (!overdub) return
+    if (!monitor) applyRecordMutes()
     overdubMutedRef.current = !monitor
     try {
       await startPlayAll(0)
@@ -682,6 +738,7 @@ export function CreateBackingView() {
     stopPreview()
     stopTrackPlayback()
     overdubMutedRef.current = false
+    restoreRecordMutes()
     phaseRef.current = 'decoding'
     setPhase('decoding')
     recorder.stop()
@@ -1190,6 +1247,7 @@ export function CreateBackingView() {
       const next = current.filter((track) => track.id !== id)
       tracksRef.current = next
       clampMixTime(next)
+      if (next.length === 0) setRecordMuted(false)
       return next
     })
   }
@@ -1237,7 +1295,7 @@ export function CreateBackingView() {
     if (event.button !== 0) return
     if (phase === 'idle') {
       if ((event.target as HTMLElement).closest('button')) return
-      void startRecording()
+      void startRecording(!(tracks.length > 0 && recordMuted))
       return
     }
     if (phase === 'recording') {
@@ -1300,8 +1358,21 @@ export function CreateBackingView() {
   const shownTime = phase === 'recording' ? elapsed : phase === 'review' ? end - start : 0
   const shownTotal = phase === 'review' ? duration : elapsed
   const overdubIdle = tracks.length > 0
-  const idleAction = overdubIdle ? t.playRecord : t.record
-  const idleHint = overdubIdle ? t.playRecordHint : t.spaceHint
+  const mutedArmed = overdubIdle && recordMuted
+  const idleAction = overdubIdle ? (mutedArmed ? t.record : t.playRecord) : t.record
+  const idleHint = overdubIdle ? (mutedArmed ? t.recordMutedHint : t.playRecordHint) : t.spaceHint
+
+  function toggleRecordMuted() {
+    const next = !recordMuted
+    setRecordMenuOpen(false)
+    setRecordMuted(next)
+    overdubMutedRef.current = next
+    for (const voice of trackVoicesRef.current) {
+      const track = tracksRef.current.find((item) => item.id === voice.id)
+      if (!track) continue
+      voice.gain.gain.value = next ? 0 : trackGain(track)
+    }
+  }
 
   return (
     <div className="animate-fade-in">
@@ -1361,7 +1432,7 @@ export function CreateBackingView() {
             if ((event.target as HTMLElement).closest('button')) return
             event.preventDefault()
             if (phase === 'idle') {
-              void startRecording()
+              void startRecording(!(tracks.length > 0 && recordMuted))
               return
             }
             stopRecording()
@@ -1372,44 +1443,60 @@ export function CreateBackingView() {
 
           {phase === 'idle' && (
             <div className="pointer-events-none absolute inset-0 grid place-items-center">
-              <div className="flex items-start gap-5">
-                <div className="flex flex-col items-center gap-2">
-                  <span className="grid size-12 place-items-center rounded-full bg-clay text-paper shadow-sm transition-colors group-hover:bg-ink">
+              <div ref={recordMenuRef} className="pointer-events-auto relative flex flex-col items-center gap-2">
+                <div className="flex items-center overflow-hidden rounded-full bg-clay text-paper shadow-sm transition-colors group-hover:bg-ink">
+                  <button
+                    type="button"
+                    aria-label={idleAction}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={() => void startRecording(!mutedArmed)}
+                    className="grid size-12 place-items-center"
+                  >
                     {overdubIdle ? (
                       <span className="flex items-center gap-0.5">
-                        <PlayIcon />
+                        {mutedArmed ? <MuteIcon /> : <PlayIcon />}
                         <RecordIcon />
                       </span>
                     ) : (
                       <RecordIcon />
                     )}
-                  </span>
-                  <span className="max-w-36 text-center text-xs text-ink/50 transition-colors group-hover:text-ink/70">{idleHint}</span>
-                </div>
-                {overdubIdle && (
-                  <button
-                    type="button"
-                    data-record-muted=""
-                    aria-label={t.recordMuted}
-                    onPointerDown={(event) => {
-                      event.stopPropagation()
-                      if (event.button !== 0) return
-                      void startRecording(false)
-                    }}
-                    onKeyDown={(event) => {
-                      if (event.key !== 'Enter' && event.key !== ' ') return
-                      event.preventDefault()
-                      event.stopPropagation()
-                      void startRecording(false)
-                    }}
-                    className="pointer-events-auto flex flex-col items-center gap-2"
-                  >
-                    <span className="grid size-12 place-items-center rounded-full border border-line bg-paper text-ink shadow-sm transition-colors hover:border-ink/30 hover:bg-sand">
-                      <MuteIcon />
-                    </span>
-                    <span className="max-w-36 text-center text-xs text-ink/50">{t.recordMutedHint}</span>
                   </button>
+                  {overdubIdle && (
+                    <button
+                      type="button"
+                      aria-label={t.recordOptions}
+                      aria-haspopup="menu"
+                      aria-expanded={recordMenuOpen}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        setRecordMenuOpen((open) => !open)
+                      }}
+                      className="grid h-12 w-8 place-items-center border-l border-paper/25"
+                    >
+                      <ChevronDownIcon />
+                    </button>
+                  )}
+                </div>
+                {overdubIdle && recordMenuOpen && (
+                  <div
+                    role="menu"
+                    className="absolute top-full left-1/2 z-20 mt-2 min-w-40 -translate-x-1/2 rounded-md border border-line bg-paper py-1 shadow-sm"
+                  >
+                    <button
+                      type="button"
+                      role="menuitemcheckbox"
+                      aria-checked={mutedArmed}
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={toggleRecordMuted}
+                      className={`flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm text-ink hover:bg-sand ${mutedArmed ? 'bg-sand' : ''}`}
+                    >
+                      <MuteIcon />
+                      {t.recordMuted}
+                    </button>
+                  </div>
                 )}
+                <span className="max-w-52 text-center text-xs text-ink/50 transition-colors group-hover:text-ink/70">{idleHint}</span>
               </div>
             </div>
           )}
@@ -1662,7 +1749,10 @@ export function CreateBackingView() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => updateTrack(track.id, { muted: !track.muted })}
+                            onClick={() => {
+                              if (recordMuteSnapshotRef.current) return
+                              updateTrack(track.id, { muted: !track.muted })
+                            }}
                             disabled={saving}
                             aria-pressed={track.muted}
                             aria-label={`${t.muteTrack} ${label}`}
