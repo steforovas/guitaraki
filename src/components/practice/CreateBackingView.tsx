@@ -2610,7 +2610,7 @@ function TimelineHeader({
         onPointerDown={seekFromEvent}
         className="relative min-w-0 flex-1 cursor-pointer select-none"
       >
-        <div className="relative h-5">
+        <div className="relative mt-4 h-5">
           {marks.map((mark) => {
             const showLabel = (mark.n - 1) % labelStep === 0
             if (!showLabel) return null
