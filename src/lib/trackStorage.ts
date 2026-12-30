@@ -56,6 +56,7 @@ export async function uploadTrack(path: string, blob: Blob, contentType: string)
 }
 
 export async function deleteTracks(paths: string[]) {
-  if (paths.length === 0) return
-  await tracksRequest('/delete', { paths })
+  const unique = [...new Set(paths.filter(Boolean))]
+  if (unique.length === 0) return
+  await tracksRequest('/delete', { paths: unique })
 }

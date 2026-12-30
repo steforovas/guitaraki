@@ -351,14 +351,37 @@ export async function saveCreateProject({
   }
 
   const removedIds = existing.filter((row) => !nextIds.has(row.id)).map((row) => row.id)
+  if (stalePaths.length > 0) await deleteTracks(stalePaths)
+
   if (removedIds.length > 0) {
     const { error: deleteRowsError } = await supabase.from('create_tracks').delete().in('id', removedIds)
     if (deleteRowsError) throw deleteRowsError
   }
 
-  if (stalePaths.length > 0) await deleteTracks(stalePaths)
-
   return { id, tracks: savedTracks }
+}
+
+export async function deleteCreateTrack(projectId: string, trackId: string) {
+  if (!supabase) throw new Error('unavailable')
+
+  const { data, error } = await supabase
+    .from('create_tracks')
+    .select('storage_path')
+    .eq('project_id', projectId)
+    .eq('id', trackId)
+    .maybeSingle()
+  if (error) throw error
+  if (!data) return
+
+  const path = (data as { storage_path: string }).storage_path
+  if (path) await deleteTracks([path])
+
+  const { error: deleteError } = await supabase
+    .from('create_tracks')
+    .delete()
+    .eq('project_id', projectId)
+    .eq('id', trackId)
+  if (deleteError) throw deleteError
 }
 
 export async function deleteCreateProject(projectId: string) {
@@ -370,13 +393,11 @@ export async function deleteCreateProject(projectId: string) {
     .eq('project_id', projectId)
   if (tracksError) throw tracksError
 
+  const paths = ((tracks ?? []) as { storage_path: string }[]).map((row) => row.storage_path).filter(Boolean)
+  if (paths.length > 0) await deleteTracks(paths)
+
   const { error: projectError } = await supabase.from('create_projects').delete().eq('id', projectId)
   if (projectError) throw projectError
-
-  const paths = ((tracks ?? []) as { storage_path: string }[]).map((row) => row.storage_path)
-  if (paths.length === 0) return
-
-  await deleteTracks(paths)
 }
 
 export async function saveCreateNotes({ projectId, notes }: { projectId: string; notes: string }) {

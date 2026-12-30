@@ -7,6 +7,7 @@ import { rememberReturnPath } from '../../lib/authReturn'
 import {
   clearCreateStash,
   deleteCreateProject,
+  deleteCreateTrack,
   loadCreateProject,
   readCreateStash,
   isProjectLimitError,
@@ -134,6 +135,14 @@ function fillLoopedTracks(ctx: AudioContext, tracks: SessionTrack[]) {
 
 function nameFingerprint(tracks: SessionTrack[]) {
   return tracks.map((track) => `${track.id}:${track.name ?? ''}`).join('|')
+}
+
+function dropTrackFingerprint(fingerprint: string, trackId: string) {
+  if (!fingerprint) return fingerprint
+  return fingerprint
+    .split('|')
+    .filter((part) => part && !part.startsWith(`${trackId}:`))
+    .join('|')
 }
 
 function trackDisplayName(track: SessionTrack, index: number, fallback: string) {
@@ -1405,9 +1414,26 @@ export function CreateBackingView() {
     setEditEnd(track.end)
   }
 
-  function deleteTrack(id: string) {
+  async function deleteTrack(id: string) {
+    if (saving || deleting) return
     stopAllPlayback()
     if (editingTrackIdRef.current === id) cancelTrackEdit()
+
+    if (projectId) {
+      setDeleting(true)
+      setDeleteError(null)
+      try {
+        await deleteCreateTrack(projectId, id)
+      } catch {
+        setDeleteError(t.deleteTrackFailed)
+        setDeleting(false)
+        return
+      }
+      setDeleting(false)
+      setSavedMixFingerprint((current) => dropTrackFingerprint(current, id))
+      setSavedNameFingerprint((current) => dropTrackFingerprint(current, id))
+    }
+
     setTracks((current) => {
       const next = current.filter((track) => track.id !== id)
       tracksRef.current = next
@@ -1978,8 +2004,8 @@ export function CreateBackingView() {
                           )}
                           <button
                             type="button"
-                            onClick={() => deleteTrack(track.id)}
-                            disabled={saving}
+                            onClick={() => void deleteTrack(track.id)}
+                            disabled={saving || deleting}
                             aria-label={`${t.deleteTrack} ${label}`}
                             className="grid size-6 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 disabled:opacity-40 [&_svg]:size-3"
                           >
