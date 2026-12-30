@@ -58,7 +58,7 @@ export function PracticeView() {
             <ul className="flex flex-col gap-2">
               <li>
                 <Link
-                  to="/practice/create"
+                  to="/projects/create"
                   className="flex items-center justify-between rounded-lg border border-dashed border-clay/40 bg-sand px-4 py-3.5 text-ink transition-colors hover:border-clay/70 hover:bg-paper sm:px-5"
                 >
                   <span className="font-display text-lg leading-tight font-semibold">{t.createNew}</span>
@@ -73,7 +73,7 @@ export function PracticeView() {
                 visibleSaved.map((project) => (
                   <li key={project.id}>
                     <Link
-                      to={`/practice/create/${project.id}`}
+                      to={`/projects/${project.id}`}
                       className="flex items-center justify-between rounded-lg border border-line/70 bg-paper px-4 py-3.5 text-ink transition-colors hover:border-ink/20 sm:px-5"
                     >
                       <span className="font-display text-lg leading-tight font-semibold">{project.title}</span>

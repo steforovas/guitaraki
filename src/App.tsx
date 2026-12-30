@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 import { AppShell, type Mode } from './components/AppShell'
 import { AuthCallbackView } from './components/auth/AuthCallbackView'
 import { AuthView } from './components/auth/AuthView'
@@ -16,6 +16,12 @@ function modeFromPath(pathname: string): Mode {
   return 'practice'
 }
 
+function RedirectCreateProject() {
+  const { projectId } = useParams()
+  if (!projectId) return <Navigate to="/practice" replace />
+  return <Navigate to={`/projects/${projectId}`} replace />
+}
+
 function App() {
   const { pathname } = useLocation()
   const mode = modeFromPath(pathname)
@@ -29,8 +35,10 @@ function App() {
           <Route path="/theory/:subjectId" element={<TheoryView />} />
           <Route path="/theory/:subjectId/:topicId" element={<TheoryView />} />
           <Route path="/practice" element={<PracticeView />} />
-          <Route path="/practice/create" element={<CreateBackingView />} />
-          <Route path="/practice/create/:projectId" element={<CreateBackingView />} />
+          <Route path="/projects/create" element={<CreateBackingView />} />
+          <Route path="/projects/:id" element={<CreateBackingView />} />
+          <Route path="/practice/create" element={<Navigate to="/projects/create" replace />} />
+          <Route path="/practice/create/:projectId" element={<RedirectCreateProject />} />
           <Route path="/tools" element={<ToolsView />} />
           <Route path="/login" element={<AuthView mode="login" />} />
           <Route path="/register" element={<AuthView mode="register" />} />

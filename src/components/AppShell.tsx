@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, NavLink } from 'react-router'
+import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthProvider'
 import { useLocale } from '../i18n/locale'
 import type { Locale } from '../i18n/messages'
@@ -179,30 +179,33 @@ function MainSwitch({ mode, className }: { mode: Mode; className?: string }) {
           }`}
         />
       )}
-      <NavLink
+      <Link
         to="/theory"
+        aria-current={mode === 'theory' ? 'page' : undefined}
         className={`inline-block px-3 py-2 text-center text-base font-medium transition-colors duration-200 ${
           mode === 'theory' ? 'text-ink' : 'text-ink/45 hover:text-ink/75'
         }`}
       >
         {t.theory}
-      </NavLink>
-      <NavLink
+      </Link>
+      <Link
         to="/practice"
+        aria-current={mode === 'practice' ? 'page' : undefined}
         className={`inline-block px-3 py-2 text-center text-base font-medium transition-colors duration-200 ${
           mode === 'practice' ? 'text-ink' : 'text-ink/45 hover:text-ink/75'
         }`}
       >
         {t.practice}
-      </NavLink>
-      <NavLink
+      </Link>
+      <Link
         to="/tools"
+        aria-current={mode === 'tools' ? 'page' : undefined}
         className={`inline-block px-3 py-2 text-center text-base font-medium transition-colors duration-200 ${
           mode === 'tools' ? 'text-ink' : 'text-ink/45 hover:text-ink/75'
         }`}
       >
         {t.tools}
-      </NavLink>
+      </Link>
     </div>
   )
 }

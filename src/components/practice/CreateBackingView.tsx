@@ -121,7 +121,7 @@ async function sessionTracksFromAudio(
 export function CreateBackingView() {
   const { t } = useLocale()
   const { user, loading: authLoading } = useAuth()
-  const { projectId: routeProjectId } = useParams()
+  const { id: routeProjectId } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -1039,7 +1039,7 @@ export function CreateBackingView() {
       await clearCreateStash()
       if (routeProjectId !== saved.id) {
         skipBlockRef.current = true
-        navigate(`/practice/create/${saved.id}`, { replace: true })
+        navigate(`/projects/${saved.id}`, { replace: true })
       }
     } catch {
       setSaveError(t.saveFailed)
