@@ -2144,20 +2144,18 @@ export function CreateBackingView() {
                         />
                         {!editing &&
                           track.repeatCount > 1 &&
-                          Array.from({ length: track.repeatCount }, (_, copy) => {
+                          Array.from({ length: track.repeatCount - 1 }, (_, index) => {
+                            const copy = index + 1
                             const loopDuration = track.duration / track.repeatCount
                             const left = ((copy * loopDuration) / timelineDuration) * 100
                             const width = (loopDuration / timelineDuration) * 100
-                            const isRepeat = copy > 0
                             return (
                               <div
                                 key={`${track.id}-copy-${copy}`}
-                                className={`group/copy absolute inset-y-1 z-[1] rounded-md ${
-                                  isRepeat ? 'border border-dashed border-clay/50 bg-amber/10' : ''
-                                }`}
+                                className="group/copy absolute inset-y-1 z-[1] rounded-md border border-dashed border-clay/50 bg-amber/10"
                                 style={{
-                                  left: isRepeat ? `calc(${left}% + 0.12rem)` : `${left}%`,
-                                  width: isRepeat ? `calc(${width}% - 0.24rem)` : `${width}%`,
+                                  left: `calc(${left}% + 0.12rem)`,
+                                  width: `calc(${width}% - 0.24rem)`,
                                 }}
                                 onPointerDown={(event) => {
                                   if (event.button !== 0 || timelineDuration <= 0) return
