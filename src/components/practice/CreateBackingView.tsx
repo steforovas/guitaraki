@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { track } from '@vercel/analytics'
 import { Link, useBeforeUnload, useBlocker, useLocation, useNavigate, useParams } from 'react-router'
 import { useAuth } from '../../auth/AuthProvider'
 import { useLocale } from '../../i18n/locale'
@@ -1988,6 +1989,8 @@ export function CreateBackingView() {
           title={t.projectLimitTitle}
           body={t.projectLimitBody}
           closeLabel={t.projectLimitClose}
+          upgradeLabel={t.projectLimitUpgrade}
+          noPlansLabel={t.projectLimitNoPlans}
           onClose={() => setLimitOpen(false)}
         />
       )}
@@ -2153,14 +2156,19 @@ function ProjectLimitDialog({
   title,
   body,
   closeLabel,
+  upgradeLabel,
+  noPlansLabel,
   onClose,
 }: {
   title: string
   body: string
   closeLabel: string
+  upgradeLabel: string
+  noPlansLabel: string
   onClose: () => void
 }) {
   const closeRef = useRef<HTMLButtonElement>(null)
+  const [noPlans, setNoPlans] = useState(false)
 
   useEffect(() => {
     closeRef.current?.focus()
@@ -2193,7 +2201,22 @@ function ProjectLimitDialog({
         <p id="project-limit-body" className="mt-2 text-sm leading-relaxed text-ink/65">
           {body}
         </p>
-        <div className="mt-5 flex justify-end">
+        {noPlans && (
+          <p className="mt-3 text-sm leading-relaxed text-ink" role="status">
+            {noPlansLabel}
+          </p>
+        )}
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              track('upgrade')
+              setNoPlans(true)
+            }}
+            className="rounded-full border border-line bg-sand px-4 py-2 text-sm text-ink transition-colors hover:border-ink/30"
+          >
+            {upgradeLabel}
+          </button>
           <button
             ref={closeRef}
             type="button"
