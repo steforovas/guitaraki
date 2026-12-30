@@ -292,6 +292,8 @@ export function CreateBackingView() {
   const startPlayAllRef = useRef<(offset: number) => Promise<void>>(async () => {})
   const startTrackPlayRef = useRef<(track: SessionTrack, offset: number) => Promise<void>>(async () => {})
   const startPreviewRef = useRef<(offset: number) => Promise<void>>(async () => {})
+  const togglePlayRef = useRef<() => Promise<void>>(async () => {})
+  const togglePlayAllRef = useRef<() => Promise<void>>(async () => {})
   const leaveOpenRef = useRef(false)
   const skipBlockRef = useRef(false)
   const loadedProjectRef = useRef<string | null>(null)
@@ -491,6 +493,8 @@ export function CreateBackingView() {
     startPlayAllRef.current = startPlayAll
     startTrackPlayRef.current = startTrackPlay
     startPreviewRef.current = startPreview
+    togglePlayRef.current = togglePlay
+    togglePlayAllRef.current = togglePlayAll
   })
 
   useEffect(() => {
@@ -612,6 +616,17 @@ export function CreateBackingView() {
         const tag = target.tagName
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return
         if (isEnter && target.closest('button, a, [role="menuitem"], [role="menuitemcheckbox"]')) return
+      }
+
+      if (isSpace && phaseRef.current === 'review') {
+        event.preventDefault()
+        void togglePlayRef.current()
+        return
+      }
+      if (isSpace && phaseRef.current === 'idle' && tracksRef.current.length > 0) {
+        event.preventDefault()
+        void togglePlayAllRef.current()
+        return
       }
 
       if (phaseRef.current === 'idle') {

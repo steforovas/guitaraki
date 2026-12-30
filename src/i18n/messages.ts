@@ -311,7 +311,7 @@ export const messages = {
     editTrack: 'Επεξεργασία',
     deleteTrack: 'Διαγραφή',
     trackMenu: 'Μενού track',
-    markTrackLoop: 'Σημείωσε το track ως επανάληψη',
+    markTrackLoop: 'Σημείωσε το track ως επαναλαμβανόμενο',
     keepTrackEdit: 'Κράτα το κόψιμο',
     discardTrackEdit: 'Ακύρωση επεξεργασίας',
     addLoopCopy: 'Πρόσθεσε επανάληψη',
