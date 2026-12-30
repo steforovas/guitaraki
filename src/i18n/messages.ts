@@ -144,6 +144,8 @@ export const messages = {
     deleteTrack: 'Delete',
     keepTrackEdit: 'Keep trim',
     discardTrackEdit: 'Cancel edit',
+    addLoopCopy: 'Add loop copy',
+    removeLoopCopy: 'Remove loop copy',
     audioMissing: 'Audio file not found. Add {file} to public/tracks.',
 
     metronome: 'Metronome',
@@ -312,6 +314,8 @@ export const messages = {
     deleteTrack: 'Διαγραφή',
     keepTrackEdit: 'Κράτα το κόψιμο',
     discardTrackEdit: 'Ακύρωση επεξεργασίας',
+    addLoopCopy: 'Πρόσθεσε επανάληψη',
+    removeLoopCopy: 'Αφαίρεσε επανάληψη',
     audioMissing: 'Το αρχείο ήχου δεν βρέθηκε. Πρόσθεσε το {file} στο public/tracks.',
 
     metronome: 'Μετρονόμος',

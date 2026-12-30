@@ -44,6 +44,27 @@ export function sliceBuffer(ctx: AudioContext, buffer: AudioBuffer, start: numbe
   return sliced
 }
 
+export function clampRepeatCount(value: number | undefined) {
+  if (!Number.isFinite(value) || value == null || value < 1) return 1
+  return Math.floor(value)
+}
+
+export function repeatBuffer(ctx: AudioContext, buffer: AudioBuffer, count: number) {
+  const copies = clampRepeatCount(count)
+  if (copies === 1) return buffer
+
+  const repeated = ctx.createBuffer(buffer.numberOfChannels, buffer.length * copies, buffer.sampleRate)
+  for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+    const source = buffer.getChannelData(channel)
+    const dest = repeated.getChannelData(channel)
+    for (let copy = 0; copy < copies; copy += 1) {
+      dest.set(source, copy * buffer.length)
+    }
+  }
+
+  return repeated
+}
+
 export function peaksFromBuffer(buffer: AudioBuffer, buckets: number) {
   const channel = buffer.getChannelData(0)
   const count = Math.max(1, buckets)

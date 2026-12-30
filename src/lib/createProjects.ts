@@ -36,6 +36,7 @@ export type SessionTrackInput = {
   end: number
   volume: number
   muted: boolean
+  repeatCount: number
 }
 
 export type LoadedTrack = {
@@ -46,6 +47,7 @@ export type LoadedTrack = {
   end: number
   volume: number
   muted: boolean
+  repeatCount: number
 }
 
 export type LoadedProject = {
@@ -63,6 +65,7 @@ export type StashedTrack = {
   end: number
   volume: number
   muted: boolean
+  repeatCount: number
 }
 
 export type StashedSession = {
@@ -88,6 +91,12 @@ type TrackRow = {
   volume: number
   muted: boolean
   storage_path: string
+  repeat_count?: number | null
+}
+
+function repeatCountFromRow(value: number | null | undefined) {
+  if (!Number.isFinite(value) || value == null || value < 1) return 1
+  return Math.floor(value)
 }
 
 function trackPath(userId: string, projectId: string, trackId: string, ext: string) {
@@ -150,6 +159,7 @@ export async function stashFromTracks(
       end: track.end,
       volume: track.volume,
       muted: track.muted,
+      repeatCount: track.repeatCount,
     })
   }
 
@@ -201,11 +211,19 @@ export async function loadCreateProject(projectId: string): Promise<LoadedProjec
   const { data: project, error: projectError } = projectResult
   if (projectError || !project) return null
 
-  const namedTracks = await supabase
+  const repeatedTracks = await supabase
     .from('create_tracks')
-    .select('id, position, name, start_sec, end_sec, volume, muted, storage_path')
+    .select('id, position, name, start_sec, end_sec, volume, muted, storage_path, repeat_count')
     .eq('project_id', projectId)
     .order('position', { ascending: true })
+
+  const namedTracks = repeatedTracks.error
+    ? await supabase
+        .from('create_tracks')
+        .select('id, position, name, start_sec, end_sec, volume, muted, storage_path')
+        .eq('project_id', projectId)
+        .order('position', { ascending: true })
+    : repeatedTracks
 
   const tracksResult = namedTracks.error
     ? await supabase
@@ -234,6 +252,7 @@ export async function loadCreateProject(projectId: string): Promise<LoadedProjec
       end: row.end_sec,
       volume: row.volume,
       muted: row.muted,
+      repeatCount: repeatCountFromRow(row.repeat_count),
     })
   }
 
@@ -307,6 +326,7 @@ export async function saveCreateProject({
       end_sec: track.end,
       volume: track.volume,
       muted: track.muted,
+      repeat_count: track.repeatCount,
       storage_path: storagePath,
     })
     if (trackError) throw trackError

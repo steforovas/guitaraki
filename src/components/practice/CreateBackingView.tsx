@@ -19,6 +19,7 @@ import {
 import { DeleteProjectDialog, ProjectMenu } from './ProjectMenu'
 import { formatTime } from '../../lib/format'
 import {
+  clampRepeatCount,
   clampSelection,
   decodeRecording,
   downloadBlob,
@@ -30,6 +31,7 @@ import {
   peakFromAnalyser,
   peaksFromBuffer,
   pickRecorderMimeType,
+  repeatBuffer,
   sliceBuffer,
   stopStream,
   type RecordError,
@@ -44,6 +46,7 @@ import {
   MuteIcon,
   PauseIcon,
   PlayIcon,
+  PlusIcon,
   RecordIcon,
   SkipStartIcon,
   StopIcon,
@@ -67,6 +70,7 @@ type SessionTrack = {
   duration: number
   volume: number
   muted: boolean
+  repeatCount: number
 }
 
 type TrackVoice = {
@@ -81,7 +85,27 @@ const GUIDE_BPM = 80
 const GUIDE_BEATS = 4
 
 function mixFingerprint(tracks: SessionTrack[]) {
-  return tracks.map((track) => `${track.id}:${track.start}:${track.end}:${track.volume}:${track.muted}`).join('|')
+  return tracks
+    .map((track) => `${track.id}:${track.start}:${track.end}:${track.volume}:${track.muted}:${track.repeatCount}`)
+    .join('|')
+}
+
+function playbackFromTrim(
+  ctx: AudioContext,
+  source: AudioBuffer,
+  start: number,
+  end: number,
+  repeatCount: number,
+) {
+  const copies = clampRepeatCount(repeatCount)
+  const loop = sliceBuffer(ctx, source, start, end)
+  const buffer = repeatBuffer(ctx, loop, copies)
+  return {
+    repeatCount: copies,
+    buffer,
+    peaks: peaksFromBuffer(buffer, WAVE_BUCKETS),
+    duration: buffer.duration,
+  }
 }
 
 function nameFingerprint(tracks: SessionTrack[]) {
@@ -96,14 +120,23 @@ function trackDisplayName(track: SessionTrack, index: number, fallback: string) 
 
 async function sessionTracksFromAudio(
   ctx: AudioContext,
-  items: { id: string; name?: string | null; blob: Blob; start: number; end: number; volume: number; muted: boolean }[],
+  items: {
+    id: string
+    name?: string | null
+    blob: Blob
+    start: number
+    end: number
+    volume: number
+    muted: boolean
+    repeatCount?: number
+  }[],
 ) {
   const next: SessionTrack[] = []
   for (const item of items) {
     const source = await decodeRecording(ctx, item.blob)
     const start = Math.min(Math.max(0, item.start), source.duration)
     const end = Math.min(source.duration, Math.max(start + 0.2, item.end))
-    const sliced = sliceBuffer(ctx, source, start, end)
+    const playback = playbackFromTrim(ctx, source, start, end, item.repeatCount ?? 1)
     next.push({
       id: item.id,
       name: item.name?.trim() ? item.name.trim() : null,
@@ -113,9 +146,7 @@ async function sessionTracksFromAudio(
       sourceDuration: source.duration,
       start,
       end,
-      buffer: sliced,
-      peaks: peaksFromBuffer(sliced, WAVE_BUCKETS),
-      duration: sliced.duration,
+      ...playback,
       volume: item.volume,
       muted: item.muted,
     })
@@ -323,6 +354,7 @@ export function CreateBackingView() {
             end: track.end,
             volume: track.volume,
             muted: track.muted,
+            repeatCount: track.repeatCount,
           })),
         )
         if (cancelled) return
@@ -354,6 +386,7 @@ export function CreateBackingView() {
           end: track.end,
           volume: track.volume,
           muted: track.muted,
+          repeatCount: track.repeatCount,
         })),
       )
       if (cancelled) return
@@ -889,7 +922,7 @@ export function CreateBackingView() {
 
     stopAllPlayback()
     const ctx = ensureContext()
-    const sliced = sliceBuffer(ctx, buffer, startRef.current, endRef.current)
+    const playback = playbackFromTrim(ctx, buffer, startRef.current, endRef.current, 1)
     const next: SessionTrack = {
       id: crypto.randomUUID(),
       name: null,
@@ -898,9 +931,7 @@ export function CreateBackingView() {
       sourceDuration: buffer.duration,
       start: startRef.current,
       end: endRef.current,
-      buffer: sliced,
-      peaks: peaksFromBuffer(sliced, WAVE_BUCKETS),
-      duration: sliced.duration,
+      ...playback,
       volume: 1,
       muted: false,
     }
@@ -1297,14 +1328,11 @@ export function CreateBackingView() {
     setTracks((current) => {
       const next = current.map((track) => {
         if (track.id !== id) return track
-        const sliced = sliceBuffer(ctx, track.source, start, end)
         return {
           ...track,
           start,
           end,
-          buffer: sliced,
-          peaks: peaksFromBuffer(sliced, WAVE_BUCKETS),
-          duration: sliced.duration,
+          ...playbackFromTrim(ctx, track.source, start, end, track.repeatCount),
         }
       })
       tracksRef.current = next
@@ -1352,6 +1380,27 @@ export function CreateBackingView() {
       }
       return next
     })
+  }
+
+  function setTrackRepeatCount(id: string, repeatCount: number) {
+    if (phaseRef.current === 'recording' || phaseRef.current === 'decoding') return
+    stopAllPlayback()
+    if (editingTrackIdRef.current === id) cancelTrackEdit()
+    const ctx = ensureContext()
+    const copies = clampRepeatCount(repeatCount)
+    setTracks((current) => {
+      const next = current.map((track) => {
+        if (track.id !== id) return track
+        return {
+          ...track,
+          ...playbackFromTrim(ctx, track.source, track.start, track.end, copies),
+        }
+      })
+      tracksRef.current = next
+      clampMixTime(next)
+      return next
+    })
+    setSaveNotice(null)
   }
 
   function moveTrackHandle(handle: Handle, time: number) {
@@ -1829,6 +1878,8 @@ export function CreateBackingView() {
                 const active = playingTrackId === track.id
                 const editing = editingTrackId === track.id
                 const timelineDuration = Math.max(...tracks.map((item) => item.duration), 0.01)
+                const leftoverRatio = Math.max(0, 1 - track.duration / timelineDuration)
+                const compactConcat = leftoverRatio < 0.22
                 return (
                   <li key={track.id}>
                     <article className="flex items-stretch gap-3 pr-3 sm:gap-4 sm:pr-4">
@@ -1938,6 +1989,64 @@ export function CreateBackingView() {
                           onSeek={(time) => void seekMix(time)}
                           onTrim={moveTrackHandle}
                         />
+                        {!editing &&
+                          track.repeatCount > 1 &&
+                          Array.from({ length: track.repeatCount - 1 }, (_, index) => {
+                            const copy = index + 1
+                            const loopDuration = track.duration / track.repeatCount
+                            const left = ((copy * loopDuration) / timelineDuration) * 100
+                            const width = (loopDuration / timelineDuration) * 100
+                            return (
+                              <span
+                                key={`${track.id}-copy-${copy}`}
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-y-1 z-[1] rounded-md border border-dashed border-clay/50 bg-amber/10"
+                                style={{
+                                  left: `calc(${left}% + 0.12rem)`,
+                                  width: `calc(${width}% - 0.24rem)`,
+                                }}
+                              />
+                            )
+                          })}
+                        {!editing && phase === 'idle' && track.repeatCount > 1 && (
+                          <button
+                            type="button"
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onClick={() => setTrackRepeatCount(track.id, track.repeatCount - 1)}
+                            disabled={saving}
+                            aria-label={`${t.removeLoopCopy} ${label}`}
+                            className="absolute top-1 z-10 grid size-6 place-items-center rounded-full border border-line bg-paper/90 text-ink shadow-sm transition-colors hover:border-ink/30 disabled:opacity-40 [&_svg]:size-3"
+                            style={{
+                              right: `calc(${Math.max(0, ((timelineDuration - track.duration) / timelineDuration) * 100)}% + 0.28rem)`,
+                            }}
+                          >
+                            <CloseIcon />
+                          </button>
+                        )}
+                        {!editing && phase === 'idle' && track.duration < timelineDuration - 0.01 && (
+                          <button
+                            type="button"
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onClick={() => setTrackRepeatCount(track.id, track.repeatCount + 1)}
+                            disabled={saving}
+                            aria-label={`${t.addLoopCopy} ${label}`}
+                            className={`absolute z-10 flex items-center justify-center border border-dashed border-ink/20 bg-sand/70 text-ink/60 transition-colors hover:border-ink/35 hover:bg-sand hover:text-ink/80 disabled:opacity-40 ${
+                              compactConcat
+                                ? 'top-1/2 size-7 -translate-y-1/2 rounded-full [&_svg]:size-3.5'
+                                : 'inset-y-1 rounded-md px-2 text-center text-xs whitespace-nowrap'
+                            }`}
+                            style={
+                              compactConcat
+                                ? { left: `calc(${(track.duration / timelineDuration) * 100}% + 0.35rem)` }
+                                : {
+                                    left: `calc(${(track.duration / timelineDuration) * 100}% + 0.25rem)`,
+                                    right: '0.25rem',
+                                  }
+                            }
+                          >
+                            {compactConcat ? <PlusIcon /> : t.addLoopCopy}
+                          </button>
+                        )}
                       </div>
                     </article>
                   </li>

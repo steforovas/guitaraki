@@ -19,11 +19,25 @@ create table if not exists public.create_tracks (
   end_sec double precision not null,
   volume real not null default 1,
   muted boolean not null default false,
-  storage_path text not null
+  storage_path text not null,
+  repeat_count integer not null default 1
 );
 
 alter table public.create_tracks add column if not exists name text;
 alter table public.create_projects add column if not exists notes text not null default '';
+alter table public.create_tracks add column if not exists repeat_count integer not null default 1;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'create_tracks_repeat_count_check'
+    and conrelid = 'public.create_tracks'::regclass
+  ) then
+    alter table public.create_tracks
+    add constraint create_tracks_repeat_count_check check (repeat_count >= 1);
+  end if;
+end $$;
 
 create index if not exists create_projects_user_id_idx on public.create_projects (user_id);
 create index if not exists create_tracks_project_id_idx on public.create_tracks (project_id);
