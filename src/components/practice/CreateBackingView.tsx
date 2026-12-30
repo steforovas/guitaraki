@@ -45,7 +45,6 @@ import {
   CheckIcon,
   ChevronDownIcon,
   CloseIcon,
-  EditIcon,
   LoopIcon,
   MoreIcon,
   MuteIcon,
@@ -1256,6 +1255,7 @@ export function CreateBackingView() {
   }
 
   function startNotesEdit() {
+    if (saving || deleting) return
     setNotesDraft(projectNotes)
     setNotesEditing(true)
   }
@@ -2144,40 +2144,45 @@ export function CreateBackingView() {
                         />
                         {!editing &&
                           track.repeatCount > 1 &&
-                          Array.from({ length: track.repeatCount - 1 }, (_, index) => {
-                            const copy = index + 1
+                          Array.from({ length: track.repeatCount }, (_, copy) => {
                             const loopDuration = track.duration / track.repeatCount
                             const left = ((copy * loopDuration) / timelineDuration) * 100
                             const width = (loopDuration / timelineDuration) * 100
+                            const isRepeat = copy > 0
                             return (
-                              <span
+                              <div
                                 key={`${track.id}-copy-${copy}`}
-                                aria-hidden="true"
-                                className="pointer-events-none absolute inset-y-1 z-[1] rounded-md border border-dashed border-clay/50 bg-amber/10"
+                                className={`group/copy absolute inset-y-1 z-[1] rounded-md ${
+                                  isRepeat ? 'border border-dashed border-clay/50 bg-amber/10' : ''
+                                }`}
                                 style={{
-                                  left: `calc(${left}% + 0.12rem)`,
-                                  width: `calc(${width}% - 0.24rem)`,
+                                  left: isRepeat ? `calc(${left}% + 0.12rem)` : `${left}%`,
+                                  width: isRepeat ? `calc(${width}% - 0.24rem)` : `${width}%`,
                                 }}
-                              />
+                                onPointerDown={(event) => {
+                                  if (event.button !== 0 || timelineDuration <= 0) return
+                                  const lane = event.currentTarget.parentElement
+                                  if (!lane) return
+                                  const rect = lane.getBoundingClientRect()
+                                  const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width))
+                                  void seekMix(ratio * timelineDuration)
+                                }}
+                              >
+                                {phase === 'idle' && (
+                                  <button
+                                    type="button"
+                                    onPointerDown={(event) => event.stopPropagation()}
+                                    onClick={() => setTrackRepeatCount(track.id, track.repeatCount - 1)}
+                                    disabled={saving}
+                                    aria-label={`${t.removeLoopCopy} ${label}`}
+                                    className="absolute top-1 right-1 z-10 grid size-6 place-items-center rounded-full border border-line bg-paper/90 text-ink opacity-0 shadow-sm transition-opacity pointer-events-none hover:border-ink/30 group-hover/copy:pointer-events-auto group-hover/copy:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 disabled:opacity-40 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100 [&_svg]:size-3"
+                                  >
+                                    <CloseIcon />
+                                  </button>
+                                )}
+                              </div>
                             )
                           })}
-                        {!editing && phase === 'idle' && track.repeatCount > 1 && (
-                          <button
-                            type="button"
-                            onPointerDown={(event) => event.stopPropagation()}
-                            onClick={() => setTrackRepeatCount(track.id, track.repeatCount - 1)}
-                            disabled={saving}
-                            aria-label={`${t.removeLoopCopy} ${label}`}
-                            className="absolute top-1 z-10 grid size-6 place-items-center rounded-full border border-line bg-paper/90 text-ink shadow-sm transition-colors hover:border-ink/30 disabled:opacity-40 [&_svg]:size-3"
-                            style={{
-                              right: `calc(${Math.max(0, ((timelineDuration - track.duration) / timelineDuration) * 100)}% + ${
-                                canAddCopy && leftoverRatio < 0.08 ? '2.15rem' : '0.28rem'
-                              })`,
-                            }}
-                          >
-                            <CloseIcon />
-                          </button>
-                        )}
                         {!editing && phase === 'idle' && canAddCopy && (
                           <button
                             type="button"
@@ -2228,17 +2233,6 @@ export function CreateBackingView() {
                 <ChevronDownIcon />
               </span>
             </button>
-            {notesOpen && !notesEditing && (
-              <button
-                type="button"
-                onClick={startNotesEdit}
-                disabled={saving || deleting}
-                aria-label={t.editNotes}
-                className="grid size-8 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 disabled:opacity-40"
-              >
-                <EditIcon />
-              </button>
-            )}
             {notesOpen && notesEditing && (
               <div className="flex animate-pop items-center gap-1.5">
                 <button
@@ -2268,10 +2262,16 @@ export function CreateBackingView() {
                 value={notesEditing ? notesDraft : projectNotes}
                 readOnly={!notesEditing}
                 placeholder={t.notesPlaceholder}
+                onClick={() => {
+                  if (notesEditing) return
+                  startNotesEdit()
+                }}
+                onFocus={() => {
+                  if (notesEditing) return
+                  startNotesEdit()
+                }}
                 onChange={(event) => setNotesDraft(event.target.value)}
-                className={`mt-3 min-h-56 w-full resize-y rounded-md border border-line/70 bg-sand px-3 py-3 text-[15px] leading-relaxed text-ink outline-none placeholder:text-ink/40 ${
-                  notesEditing ? 'focus:border-ink/30' : 'cursor-default'
-                }`}
+                className="mt-3 min-h-56 w-full resize-y rounded-md border border-line/70 bg-sand px-3 py-3 text-[15px] leading-relaxed text-ink outline-none placeholder:text-ink/40 focus:border-ink/30"
               />
             </div>
           )}
