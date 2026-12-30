@@ -1979,9 +1979,7 @@ export function CreateBackingView() {
                 const active = playingTrackId === track.id
                 const editing = editingTrackId === track.id
                 const timelineDuration = mixTimeline
-                const leftoverRatio = Math.max(0, 1 - track.duration / timelineDuration)
                 const canAddCopy = track.duration < timelineDuration - 0.01 || track.looped
-                const compactConcat = leftoverRatio < 0.22
                 const editTimelineDuration = !editing
                   ? timelineDuration
                   : track.repeatCount > 1
@@ -2181,30 +2179,17 @@ export function CreateBackingView() {
                               </div>
                             )
                           })}
+                      </div>
+                      <div className="flex w-8 shrink-0 items-center justify-center sm:w-9">
                         {!editing && phase === 'idle' && canAddCopy && (
                           <button
                             type="button"
-                            onPointerDown={(event) => event.stopPropagation()}
                             onClick={() => setTrackRepeatCount(track.id, track.repeatCount + 1)}
                             disabled={saving}
                             aria-label={`${t.addLoopCopy} ${label}`}
-                            className={`absolute z-10 flex items-center justify-center border border-dashed border-ink/20 bg-sand/70 text-ink/60 transition-colors hover:border-ink/35 hover:bg-sand hover:text-ink/80 disabled:opacity-40 ${
-                              compactConcat
-                                ? 'top-1/2 size-7 -translate-y-1/2 rounded-full [&_svg]:size-3.5'
-                                : 'inset-y-1 rounded-md px-2 text-center text-xs whitespace-nowrap'
-                            }`}
-                            style={
-                              leftoverRatio < 0.01
-                                ? { right: '0.28rem' }
-                                : compactConcat
-                                  ? { left: `calc(${(track.duration / timelineDuration) * 100}% + 0.35rem)` }
-                                  : {
-                                      left: `calc(${(track.duration / timelineDuration) * 100}% + 0.25rem)`,
-                                      right: '0.25rem',
-                                    }
-                            }
+                            className="grid size-7 place-items-center rounded-full border border-dashed border-ink/20 bg-sand/70 text-ink/60 transition-colors hover:border-ink/35 hover:bg-sand hover:text-ink/80 disabled:opacity-40 [&_svg]:size-3.5"
                           >
-                            {compactConcat ? <PlusIcon /> : t.addLoopCopy}
+                            <PlusIcon />
                           </button>
                         )}
                       </div>
@@ -2792,6 +2777,7 @@ function TimelineHeader({
           </span>
         </div>
       </div>
+      <div className="w-8 shrink-0 sm:w-9" />
     </div>
   )
 }
