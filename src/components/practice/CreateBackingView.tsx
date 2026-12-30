@@ -1977,7 +1977,7 @@ export function CreateBackingView() {
                       <div
                         className={`relative my-1 flex w-52 shrink-0 flex-col gap-2 overflow-visible rounded-md px-2 py-2 sm:w-60 sm:px-3 ${
                           trackMenuId === track.id ? 'z-20' : 'hover:z-20'
-                        } ${track.looped ? 'bg-sea/15' : 'bg-paper'}`}
+                        } border bg-paper ${track.looped ? 'border-dashed border-sea' : 'border-transparent'}`}
                       >
                         <div className="flex items-center gap-1.5">
                           <div className="min-w-0 flex-1">
@@ -2110,9 +2110,7 @@ export function CreateBackingView() {
                         </div>
                       </div>
                       <div
-                        className={`relative min-w-0 flex-1 self-stretch ${editing ? 'min-h-28 overflow-visible' : 'min-h-16'} ${
-                          track.looped ? 'rounded-md bg-sea/10' : ''
-                        }`}
+                        className={`relative min-w-0 flex-1 self-stretch ${editing ? 'min-h-28 overflow-visible' : 'min-h-16'}`}
                       >
                         <TrackWaveform
                           peaks={editing ? track.sourcePeaks : track.peaks}
