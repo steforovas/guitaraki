@@ -35,6 +35,7 @@ export type LoadedTrack = {
 export type LoadedProject = {
   id: string
   title: string
+  notes: string
   tracks: LoadedTrack[]
 }
 
@@ -51,12 +52,14 @@ export type StashedTrack = {
 export type StashedSession = {
   projectId: string | null
   title: string | null
+  notes: string
   tracks: StashedTrack[]
 }
 
 type ProjectRow = {
   id: string
   title: string
+  notes?: string | null
   updated_at: string
 }
 
@@ -118,6 +121,7 @@ export async function stashFromTracks(
   tracks: SessionTrackInput[],
   projectId: string | null,
   title: string | null,
+  notes: string,
 ): Promise<StashedSession> {
   const stashed = []
   for (const track of tracks) {
@@ -136,6 +140,7 @@ export async function stashFromTracks(
   return {
     projectId,
     title,
+    notes,
     tracks: stashed,
   }
 }
@@ -159,12 +164,17 @@ export async function listCreateProjects() {
 export async function loadCreateProject(projectId: string): Promise<LoadedProject | null> {
   if (!supabase) return null
 
-  const { data: project, error: projectError } = await supabase
+  const notedProject = await supabase
     .from('create_projects')
-    .select('id, title, updated_at')
+    .select('id, title, notes, updated_at')
     .eq('id', projectId)
     .maybeSingle()
 
+  const projectResult = notedProject.error
+    ? await supabase.from('create_projects').select('id, title, updated_at').eq('id', projectId).maybeSingle()
+    : notedProject
+
+  const { data: project, error: projectError } = projectResult
   if (projectError || !project) return null
 
   const namedTracks = await supabase
@@ -200,17 +210,19 @@ export async function loadCreateProject(projectId: string): Promise<LoadedProjec
   }
 
   const summary = project as ProjectRow
-  return { id: summary.id, title: summary.title, tracks: loaded }
+  return { id: summary.id, title: summary.title, notes: summary.notes ?? '', tracks: loaded }
 }
 
 export async function saveCreateProject({
   projectId,
   title,
+  notes,
   userId,
   tracks,
 }: {
   projectId: string | null
   title: string
+  notes: string
   userId: string
   tracks: SessionTrackInput[]
 }) {
@@ -223,6 +235,7 @@ export async function saveCreateProject({
     id,
     user_id: userId,
     title,
+    notes,
     updated_at: now,
   })
   if (projectError) throw projectError
@@ -294,6 +307,16 @@ export async function deleteCreateProject(projectId: string) {
   if (paths.length === 0) return
 
   await supabase.storage.from(BUCKET).remove(paths)
+}
+
+export async function saveCreateNotes({ projectId, notes }: { projectId: string; notes: string }) {
+  if (!supabase) throw new Error('unavailable')
+
+  const { error } = await supabase
+    .from('create_projects')
+    .update({ notes, updated_at: new Date().toISOString() })
+    .eq('id', projectId)
+  if (error) throw error
 }
 
 export async function saveCreateNames({

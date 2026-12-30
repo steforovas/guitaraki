@@ -29,6 +29,7 @@ A simple way to learn music. React + Vite + TypeScript. Bilingual English / Gree
 | **Subject** | A Theory lesson (`src/data/subjects.ts`), e.g. Tuning / Κούρδισμα. |
 | **Song** | A Practice catalog card (`src/data/songs.ts`) with title, description, tags. |
 | **Saved backing track** | A logged-in user's saved Create session. Listed on Practice under **Your backing tracks**. Greek: Τα projects σου. |
+| **Notes** | Collapsible free-text section at the bottom of a Create project. Read-only until Edit. Greek: Σημειώσεις. |
 | **Track** | An audio piece inside a song project (`src/data/project.ts`): backing or riff. |
 | **Tag** | Free-text topic id on songs/riffs (`pentatonic`, `arpeggio`). Localized for display only. |
 | **Locale** | `en` \| `el`, persisted as `guitaraki-locale`. |

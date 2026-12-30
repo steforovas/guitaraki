@@ -5,6 +5,7 @@ create table if not exists public.create_projects (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles (id) on delete cascade,
   title text not null,
+  notes text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -22,6 +23,7 @@ create table if not exists public.create_tracks (
 );
 
 alter table public.create_tracks add column if not exists name text;
+alter table public.create_projects add column if not exists notes text not null default '';
 
 create index if not exists create_projects_user_id_idx on public.create_projects (user_id);
 create index if not exists create_tracks_project_id_idx on public.create_tracks (project_id);

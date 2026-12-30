@@ -9,6 +9,7 @@ import {
   loadCreateProject,
   readCreateStash,
   saveCreateNames,
+  saveCreateNotes,
   saveCreateProject,
   stashCreateSession,
   stashFromTracks,
@@ -149,6 +150,12 @@ export function CreateBackingView() {
   const [projectId, setProjectId] = useState<string | null>(routeProjectId ?? null)
   const [projectTitle, setProjectTitle] = useState<string | null>(null)
   const [savedTitle, setSavedTitle] = useState<string | null>(null)
+  const [projectNotes, setProjectNotes] = useState('')
+  const [savedNotes, setSavedNotes] = useState('')
+  const [notesDraft, setNotesDraft] = useState('')
+  const [notesOpen, setNotesOpen] = useState(false)
+  const [notesEditing, setNotesEditing] = useState(false)
+  const [notesReady, setNotesReady] = useState(false)
   const [savedMixFingerprint, setSavedMixFingerprint] = useState('')
   const [savedNameFingerprint, setSavedNameFingerprint] = useState('')
   const [saving, setSaving] = useState(false)
@@ -216,6 +223,7 @@ export function CreateBackingView() {
     (tracks.length > 0 &&
       (mixFingerprint(tracks) !== savedMixFingerprint || nameFingerprint(tracks) !== savedNameFingerprint)) ||
     projectTitle !== savedTitle ||
+    projectNotes !== savedNotes ||
     phase !== 'idle'
 
   useEffect(() => {
@@ -308,7 +316,10 @@ export function CreateBackingView() {
         setProjectId(loaded.id)
         setProjectTitle(loaded.title)
         setSavedTitle(loaded.title)
+        setProjectNotes(loaded.notes)
+        setSavedNotes(loaded.notes)
         setTracks(next)
+        if (next.length > 0) setNotesReady(true)
         setSavedMixFingerprint(mixFingerprint(next))
         setSavedNameFingerprint(nameFingerprint(next))
         setLoadingProject(false)
@@ -334,7 +345,9 @@ export function CreateBackingView() {
       if (cancelled) return
       setProjectId(stash.projectId)
       setProjectTitle(stash.title)
+      setProjectNotes(stash.notes ?? '')
       setTracks(next)
+      setNotesReady(true)
     }
 
     void restore()
@@ -865,6 +878,7 @@ export function CreateBackingView() {
       muted: false,
     }
     setTracks((current) => [...current, next])
+    setNotesReady(true)
     resetTake()
   }
 
@@ -1025,6 +1039,7 @@ export function CreateBackingView() {
       const saved = await saveCreateProject({
         projectId,
         title,
+        notes: projectNotes,
         userId: user.id,
         tracks: current,
       })
@@ -1032,6 +1047,7 @@ export function CreateBackingView() {
       setProjectId(saved.id)
       setProjectTitle(title)
       setSavedTitle(title)
+      setSavedNotes(projectNotes)
       setSavedMixFingerprint(mixFingerprint(current))
       setSavedNameFingerprint(nameFingerprint(current))
       setSaveNotice(t.savedProject)
@@ -1056,7 +1072,7 @@ export function CreateBackingView() {
 
     if (!user) {
       try {
-        await stashCreateSession(await stashFromTracks(tracksRef.current, projectId, projectTitle))
+        await stashCreateSession(await stashFromTracks(tracksRef.current, projectId, projectTitle, projectNotes))
       } catch {
         setSaveError(t.saveFailed)
         return
@@ -1074,6 +1090,44 @@ export function CreateBackingView() {
     }
 
     await persistSession(projectTitle)
+  }
+
+  function startNotesEdit() {
+    setNotesDraft(projectNotes)
+    setNotesEditing(true)
+  }
+
+  function cancelNotesEdit() {
+    setNotesDraft(projectNotes)
+    setNotesEditing(false)
+  }
+
+  async function saveNotesEdit() {
+    const next = notesDraft
+    setProjectNotes(next)
+    if (!user || !projectId) {
+      setNotesEditing(false)
+      return
+    }
+    if (next === savedNotes) {
+      setNotesEditing(false)
+      return
+    }
+
+    setSaving(true)
+    setSaveError(null)
+    setSaveNotice(null)
+    try {
+      await saveCreateNotes({ projectId, notes: next })
+      setSavedNotes(next)
+      setNotesEditing(false)
+      setSaveNotice(t.savedProject)
+      setSaveNoticeAt(Date.now())
+    } catch {
+      setSaveError(t.saveFailed)
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function autosaveNames(title: string | null, nextTracks: SessionTrack[]) {
@@ -1812,6 +1866,70 @@ export function CreateBackingView() {
               })}
             </ul>
           </div>
+        </section>
+      )}
+
+      {notesReady && (
+        <section className="mt-6 rounded-lg border border-line/70 bg-paper">
+          <div className="flex items-center gap-2 px-3 py-2 sm:px-4">
+            <button
+              type="button"
+              onClick={() => setNotesOpen((open) => !open)}
+              aria-expanded={notesOpen}
+              className="flex min-w-0 flex-1 items-center justify-between gap-3 py-1 text-left text-ink"
+            >
+              <span className="font-display text-lg leading-tight font-semibold">{t.projectNotes}</span>
+              <span className={`text-ink/50 transition-transform ${notesOpen ? 'rotate-180' : ''}`}>
+                <ChevronDownIcon />
+              </span>
+            </button>
+            {notesOpen && !notesEditing && (
+              <button
+                type="button"
+                onClick={startNotesEdit}
+                disabled={saving || deleting}
+                aria-label={t.editNotes}
+                className="grid size-8 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 disabled:opacity-40"
+              >
+                <EditIcon />
+              </button>
+            )}
+            {notesOpen && notesEditing && (
+              <div className="flex animate-pop items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={cancelNotesEdit}
+                  disabled={saving || deleting}
+                  aria-label={t.cancelNotes}
+                  className="grid size-8 shrink-0 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 disabled:opacity-40"
+                >
+                  <CloseIcon />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void saveNotesEdit()}
+                  disabled={saving || deleting}
+                  aria-label={t.saveNotes}
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-ink text-paper transition-colors hover:bg-clay disabled:opacity-40"
+                >
+                  <CheckIcon />
+                </button>
+              </div>
+            )}
+          </div>
+          {notesOpen && (
+            <div className="border-t border-line/70 px-3 pb-3 sm:px-4 sm:pb-4">
+              <textarea
+                value={notesEditing ? notesDraft : projectNotes}
+                readOnly={!notesEditing}
+                placeholder={t.notesPlaceholder}
+                onChange={(event) => setNotesDraft(event.target.value)}
+                className={`mt-3 min-h-56 w-full resize-y rounded-md border border-line/70 bg-sand px-3 py-3 text-[15px] leading-relaxed text-ink outline-none placeholder:text-ink/40 ${
+                  notesEditing ? 'focus:border-ink/30' : 'cursor-default'
+                }`}
+              />
+            </div>
+          )}
         </section>
       )}
         </>
