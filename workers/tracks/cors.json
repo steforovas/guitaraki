@@ -2,7 +2,7 @@
   "rules": [
     {
       "allowed": {
-        "origins": ["http://localhost:5173", "https://guitaraki.vercel.app"],
+        "origins": ["http://localhost:5173", "https://guitaraki.vercel.app", "https://guitaraki.com", "https://www.guitaraki.com"],
         "methods": ["GET", "PUT"],
         "headers": ["Content-Type"]
       },

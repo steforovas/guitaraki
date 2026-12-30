@@ -13,6 +13,6 @@
   "vars": {
     "SUPABASE_URL": "https://opwabryyiomuvpqddswm.supabase.co",
     "R2_BUCKET": "guitaraki-create-tracks",
-    "ALLOWED_ORIGINS": "http://localhost:5173,https://guitaraki.vercel.app"
+    "ALLOWED_ORIGINS": "http://localhost:5173,https://guitaraki.vercel.app,https://guitaraki.com,https://www.guitaraki.com"
   }
 }
