@@ -93,6 +93,12 @@ export const subjects: Subject[] = [
     relatedTags: [],
   },
   {
+    id: 'rhythm',
+    title: { en: 'Rhythm', el: 'Ρυθμός' },
+    body: { en: '', el: '' },
+    relatedTags: [],
+  },
+  {
     id: 'alternate-tunings',
     title: { en: 'Alternate tunings', el: 'Εναλλακτικά κουρδίσματα' },
     body: { en: '', el: '' },
