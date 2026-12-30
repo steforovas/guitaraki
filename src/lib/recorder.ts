@@ -2,6 +2,13 @@ export type RecordError = 'unsupported' | 'denied' | 'missing' | 'failed'
 
 export const MIN_SELECTION = 0.2
 
+// keep the raw mic signal so browser processing does not duck the first notes
+export const MIC_AUDIO: MediaTrackConstraints = {
+  echoCancellation: false,
+  noiseSuppression: false,
+  autoGainControl: false,
+}
+
 const MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']
 
 export function isRecordingSupported() {

@@ -22,6 +22,7 @@ import {
   encodeWav,
   isRecordingSupported,
   mapRecordError,
+  MIC_AUDIO,
   mixTracks,
   peakFromAnalyser,
   peaksFromBuffer,
@@ -615,7 +616,7 @@ export function CreateBackingView() {
       const ctx = ensureContext()
       if (ctx.state === 'suspended') await ctx.resume()
 
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: MIC_AUDIO })
       streamRef.current = stream
 
       const source = ctx.createMediaStreamSource(stream)

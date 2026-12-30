@@ -12,7 +12,7 @@ import {
   type PitchReading,
 } from '../lib/pitch'
 import { pluckBuffer } from '../lib/pluck'
-import { mapRecordError, stopStream, type RecordError } from '../lib/recorder'
+import { mapRecordError, MIC_AUDIO, stopStream, type RecordError } from '../lib/recorder'
 import { PlayIcon, StopIcon } from './icons'
 
 const HISTORY = 5
@@ -117,9 +117,7 @@ export function Tuner() {
         return
       }
 
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-      })
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: MIC_AUDIO })
       streamRef.current = stream
 
       const source = ctx.createMediaStreamSource(stream)
