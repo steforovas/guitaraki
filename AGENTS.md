@@ -21,8 +21,8 @@ A simple way to learn music. React + Vite + TypeScript. Bilingual English / Gree
 | **Auth control** | Header control left of the language switch. Logged out: **Log in**. Logged in: rounded profile button with **Log out** in the menu. Code: `AuthControl`. |
 | **Theory** | Lessons / subjects (left list + right article on desktop). Greek: Θεωρία. |
 | **Practice** | Song grid with filters, then song detail / player. Greek: Εξάσκηση. |
-| **Create** | Practice subpage to record, trim, and stack backing-track takes. Route: `/projects/create`. Saved sessions reopen at `/projects/:id`. Entry: **Create new** on the Practice list. Greek: Δημιουργία νέου. |
-| **Action buttons** | The Create-page mix controls above the track lanes: start (play/pause all), go to beginning, loop, revert, save, and a hidden project menu with export and delete. |
+| **Create** | Practice subpage to record, trim, and stack backing-track takes. Route: `/projects/create`. Saved sessions reopen at `/projects/:id`. Entry: **Create new** on the Practice list. Greek: Δημιουργία νέου. The title row has a hidden project menu with export and delete. |
+| **Action buttons** | The Create-page mix controls above the track lanes: start (play/pause all), go to beginning, loop, revert, and save. |
 | **Tools** | Main-switch tab for the tuner and metronome. Route: `/tools`. Greek: Εργαλεία. Code: `ToolsView`. |
 | **Login** | Email/password sign-in. Route: `/login`. Header entry when logged out. Greek: Σύνδεση. Code: `AuthView`. |
 | **Register** | Email/password sign-up. Route: `/register`. Greek: Εγγραφή. Code: `AuthView`. New accounts must confirm email before login. |

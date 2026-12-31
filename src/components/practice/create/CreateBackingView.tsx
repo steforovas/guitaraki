@@ -39,12 +39,23 @@ export function CreateBackingView() {
             projectTitle={session.projectTitle}
             saving={session.saving}
             deleting={session.deleting}
+            exportDisabled={session.tracks.length === 0 || session.tracks.every((track) => track.muted)}
             onRename={session.renameProject}
+            onExport={() => void session.exportMix()}
+            onDelete={() => {
+              session.setDeleteError(null)
+              session.setDeleteOpen(true)
+            }}
           />
 
           {session.loadError && (
             <p className="mb-4 text-sm text-clay" role="alert">
               {session.loadError}
+            </p>
+          )}
+          {session.deleteError && (
+            <p className="mb-4 text-sm text-clay" role="alert">
+              {session.deleteError}
             </p>
           )}
 
@@ -96,7 +107,6 @@ export function CreateBackingView() {
             saving={session.saving}
             deleting={session.deleting}
             loadingProject={session.loadingProject}
-            projectId={session.projectId}
             mixTimeline={session.mixTimeline}
             mixTime={session.mixTime}
             playingTrackId={session.playingTrackId}
@@ -106,17 +116,11 @@ export function CreateBackingView() {
             trackMenuId={session.trackMenuId}
             addSlotTrackId={session.addSlotTrackId}
             saveError={session.saveError}
-            deleteError={session.deleteError}
             onTogglePlayAll={() => void session.togglePlayAll()}
             onGoToStart={() => void session.goToStart()}
             onToggleLoop={() => session.setMixLoop((current) => !current)}
             onRevert={session.revertLast}
             onSave={() => void session.onSave()}
-            onExport={() => void session.exportMix()}
-            onDeleteProject={() => {
-              session.setDeleteError(null)
-              session.setDeleteOpen(true)
-            }}
             onSeek={(time) => void session.seekMix(time)}
             onTrim={session.moveTrackHandle}
             onRename={(trackId, next) => session.updateTrack(trackId, { name: next })}

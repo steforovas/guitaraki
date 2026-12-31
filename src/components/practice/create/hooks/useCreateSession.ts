@@ -1296,8 +1296,16 @@ export function useCreateSession() {
   }
 
   async function confirmDeleteProject() {
-    if (!projectId || deleting) return
+    if (deleting) return
     stopAllPlayback()
+    if (!projectId) {
+      skipBlockRef.current = true
+      setDeleteOpen(false)
+      clearCreateHandoff()
+      void clearCreateStash()
+      navigate('/practice')
+      return
+    }
     setDeleting(true)
     setDeleteError(null)
     try {

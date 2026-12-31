@@ -13,7 +13,6 @@ export function CreateTimeline({
   saving,
   deleting,
   loadingProject,
-  projectId,
   mixTimeline,
   mixTime,
   playingTrackId,
@@ -23,14 +22,11 @@ export function CreateTimeline({
   trackMenuId,
   addSlotTrackId,
   saveError,
-  deleteError,
   onTogglePlayAll,
   onGoToStart,
   onToggleLoop,
   onRevert,
   onSave,
-  onExport,
-  onDeleteProject,
   onSeek,
   onTrim,
   onRename,
@@ -58,7 +54,6 @@ export function CreateTimeline({
   saving: boolean
   deleting: boolean
   loadingProject: boolean
-  projectId: string | null
   mixTimeline: number
   mixTime: number
   playingTrackId: string | null
@@ -68,14 +63,11 @@ export function CreateTimeline({
   trackMenuId: string | null
   addSlotTrackId: string | null
   saveError: string | null
-  deleteError: string | null
   onTogglePlayAll: () => void
   onGoToStart: () => void
   onToggleLoop: () => void
   onRevert: () => void
   onSave: () => void
-  onExport: () => void
-  onDeleteProject: () => void
   onSeek: (time: number) => void
   onTrim: (handle: Handle, time: number) => void
   onRename: (trackId: string, next: string) => void
@@ -110,23 +102,15 @@ export function CreateTimeline({
         saving={saving}
         deleting={deleting}
         loadingProject={loadingProject}
-        projectId={projectId}
         onTogglePlayAll={onTogglePlayAll}
         onGoToStart={onGoToStart}
         onToggleLoop={onToggleLoop}
         onRevert={onRevert}
         onSave={onSave}
-        onExport={onExport}
-        onDelete={onDeleteProject}
       />
       {saveError && (
         <p className="mt-2 text-sm text-clay" role="alert">
           {saveError}
-        </p>
-      )}
-      {deleteError && (
-        <p className="mt-2 text-sm text-clay" role="alert">
-          {deleteError}
         </p>
       )}
       <div className="flex flex-col">

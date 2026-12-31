@@ -1,7 +1,6 @@
 import { useLocale } from '../../../i18n/locale'
 import type { Phase, SessionTrack } from '../../../lib/createSession'
 import { LoopIcon, PauseIcon, PlayIcon, RevertIcon, SkipStartIcon } from '../../icons'
-import { ProjectMenu } from '../ProjectMenu'
 
 export function ActionButtons({
   phase,
@@ -12,14 +11,11 @@ export function ActionButtons({
   saving,
   deleting,
   loadingProject,
-  projectId,
   onTogglePlayAll,
   onGoToStart,
   onToggleLoop,
   onRevert,
   onSave,
-  onExport,
-  onDelete,
 }: {
   phase: Phase
   tracks: SessionTrack[]
@@ -29,14 +25,11 @@ export function ActionButtons({
   saving: boolean
   deleting: boolean
   loadingProject: boolean
-  projectId: string | null
   onTogglePlayAll: () => void
   onGoToStart: () => void
   onToggleLoop: () => void
   onRevert: () => void
   onSave: () => void
-  onExport: () => void
-  onDelete: () => void
 }) {
   const { t } = useLocale()
   const busy = phase === 'recording' || phase === 'decoding'
@@ -91,15 +84,6 @@ export function ActionButtons({
         {saving && <span className="size-3.5 animate-spin rounded-full border-2 border-line border-t-ink" aria-hidden="true" />}
         {saving ? t.savingProject : t.saveProject}
       </button>
-      <ProjectMenu
-        label={t.projectMenu}
-        exportLabel={t.exportMix}
-        deleteLabel={t.deleteProject}
-        disabled={saving || deleting}
-        exportDisabled={tracks.every((track) => track.muted)}
-        onExport={onExport}
-        onDelete={projectId ? onDelete : undefined}
-      />
     </div>
   )
 }
