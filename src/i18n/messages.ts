@@ -219,7 +219,7 @@ export const messages = {
     soon: 'Σύντομα',
 
     allSongs: 'Όλα τα backing tracks',
-    createYourOwn: 'Φτιάξε το δικό σου',
+    createYourOwn: 'Νέο Project',
     createNew: 'Δημιουργία νέου',
     createHint: 'Αφού ηχογραφήσεις θα μπορείς να ορίσεις την αρχή και το τέλος για να κρατήσεις το σημείο της ηχογράφησης που θέλεις.',
     projectLimitTitle: 'Χώρος',
