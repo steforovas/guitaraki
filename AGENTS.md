@@ -7,6 +7,7 @@ A simple way to learn music. React + Vite + TypeScript. Bilingual English / Gree
 - Prefer early returns with negative `if` checks.
 - Comments start lowercase.
 - Keep UI clean and pale/fresh; palette tokens are `ink`, `paper`, `sand`, `clay`, `amber`, `sea`.
+- Dots popup menus use a vertical ellipsis (`MoreIcon`).
 - Brand name `guitaraki` stays untranslated.
 - UI chrome and content are bilingual via `src/i18n`. Tags and enums stay English ids; labels are localized.
 - Do not invent new top-level navigation without updating this glossary.

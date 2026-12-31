@@ -3,7 +3,8 @@ import { Link } from 'react-router'
 import { useAuth } from '../../auth/AuthProvider'
 import { songs, type Song } from '../../data/songs'
 import { useLocale } from '../../i18n/locale'
-import { listCreateProjects, type SavedProjectSummary } from '../../lib/createProjects'
+import { deleteCreateProject, listCreateProjects, type SavedProjectSummary } from '../../lib/createProjects'
+import { DeleteProjectDialog, ProjectMenu } from './ProjectMenu'
 import { SongCard } from './SongCard'
 import { SongDetail } from './SongDetail'
 
@@ -13,6 +14,9 @@ export function PracticeView() {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [saved, setSaved] = useState<SavedProjectSummary[]>([])
   const [savedReadyFor, setSavedReadyFor] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<SavedProjectSummary | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const selected = songs.find((song) => song.id === selectedId && song.available && song.project)
   const loadingSaved = Boolean(user) && savedReadyFor !== user?.id
@@ -32,6 +36,22 @@ export function PracticeView() {
   }, [user])
 
   const visibleSaved = user ? saved : []
+
+  async function confirmDelete() {
+    if (!deleteTarget || deleting) return
+    const projectId = deleteTarget.id
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      await deleteCreateProject(projectId)
+      setSaved((rows) => rows.filter((row) => row.id !== projectId))
+      setDeleteTarget(null)
+    } catch {
+      setDeleteError(t.deleteFailed)
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   return (
     <div>
@@ -72,15 +92,20 @@ export function PracticeView() {
               ) : (
                 visibleSaved.map((project) => (
                   <li key={project.id}>
-                    <Link
-                      to={`/projects/${project.id}`}
-                      className="flex items-center justify-between rounded-lg border border-line/70 bg-paper px-4 py-3.5 text-ink transition-colors hover:border-ink/20 sm:px-5"
-                    >
-                      <span className="font-display text-lg leading-tight font-semibold">{project.title}</span>
-                      <span aria-hidden="true" className="text-ink/40">
-                        →
-                      </span>
-                    </Link>
+                    <div className="flex items-center gap-2 rounded-lg border border-line/70 bg-paper py-2 pr-2 pl-4 text-ink transition-colors hover:border-ink/20 sm:pr-2.5 sm:pl-5">
+                      <Link to={`/projects/${project.id}`} className="flex min-w-0 flex-1 items-center py-1.5">
+                        <span className="truncate font-display text-lg leading-tight font-semibold">{project.title}</span>
+                      </Link>
+                      <ProjectMenu
+                        label={`${t.projectMenu} ${project.title}`}
+                        deleteLabel={t.deleteProject}
+                        disabled={deleting}
+                        onDelete={() => {
+                          setDeleteError(null)
+                          setDeleteTarget(project)
+                        }}
+                      />
+                    </div>
                   </li>
                 ))
               )}
@@ -97,6 +122,22 @@ export function PracticeView() {
           </section>
         </div>
       )}
+      {deleteTarget && (
+        <DeleteProjectDialog
+          title={t.deleteProjectTitle}
+          body={t.deleteProjectBody}
+          cancelLabel={t.saveCancel}
+          deleteLabel={deleting ? t.deletingProject : t.deleteProject}
+          deleting={deleting}
+          error={deleteError}
+          onCancel={() => {
+            if (deleting) return
+            setDeleteTarget(null)
+            setDeleteError(null)
+          }}
+          onDelete={() => void confirmDelete()}
+        />
+      )}
     </div>
   )
 }
@@ -104,13 +145,13 @@ export function PracticeView() {
 function SavedTracksSkeleton() {
   return (
     <>
-      <li className="flex items-center justify-between rounded-lg border border-line/70 bg-paper px-4 py-3.5 sm:px-5">
+      <li className="flex items-center justify-between rounded-lg border border-line/70 bg-paper py-2 pr-2 pl-4 sm:pr-2.5 sm:pl-5">
         <span className="h-6 w-40 animate-skeleton rounded-md bg-line/70" />
-        <span className="h-4 w-3 animate-skeleton rounded-md bg-line/50" />
+        <span className="size-9 animate-skeleton rounded-full bg-line/50" />
       </li>
-      <li className="flex items-center justify-between rounded-lg border border-line/70 bg-paper px-4 py-3.5 sm:px-5">
+      <li className="flex items-center justify-between rounded-lg border border-line/70 bg-paper py-2 pr-2 pl-4 sm:pr-2.5 sm:pl-5">
         <span className="h-6 w-52 animate-skeleton rounded-md bg-line/60" />
-        <span className="h-4 w-3 animate-skeleton rounded-md bg-line/50" />
+        <span className="size-9 animate-skeleton rounded-full bg-line/50" />
       </li>
     </>
   )

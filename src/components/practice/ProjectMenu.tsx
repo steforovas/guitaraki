@@ -11,11 +11,11 @@ export function ProjectMenu({
   onDelete,
 }: {
   label: string
-  exportLabel: string
+  exportLabel?: string
   deleteLabel: string
   disabled?: boolean
   exportDisabled?: boolean
-  onExport: () => void
+  onExport?: () => void
   onDelete?: () => void
 }) {
   const [open, setOpen] = useState(false)
@@ -43,7 +43,7 @@ export function ProjectMenu({
   }, [open])
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className={`relative ${open ? 'z-20' : ''}`}>
       <button
         type="button"
         aria-label={label}
@@ -60,19 +60,21 @@ export function ProjectMenu({
           role="menu"
           className="absolute top-full right-0 z-20 mt-1 min-w-32 rounded-md border border-line bg-paper py-1 shadow-sm"
         >
-          <button
-            type="button"
-            role="menuitem"
-            disabled={exportDisabled}
-            onClick={() => {
-              if (exportDisabled) return
-              setOpen(false)
-              onExport()
-            }}
-            className="block w-full px-3 py-1.5 text-left text-sm text-ink hover:bg-sand disabled:opacity-40"
-          >
-            {exportLabel}
-          </button>
+          {onExport && exportLabel && (
+            <button
+              type="button"
+              role="menuitem"
+              disabled={exportDisabled}
+              onClick={() => {
+                if (exportDisabled) return
+                setOpen(false)
+                onExport()
+              }}
+              className="block w-full px-3 py-1.5 text-left text-sm text-ink hover:bg-sand disabled:opacity-40"
+            >
+              {exportLabel}
+            </button>
+          )}
           {onDelete && (
             <button
               type="button"
@@ -98,6 +100,7 @@ export function DeleteProjectDialog({
   cancelLabel,
   deleteLabel,
   deleting,
+  error,
   onCancel,
   onDelete,
 }: {
@@ -106,6 +109,7 @@ export function DeleteProjectDialog({
   cancelLabel: string
   deleteLabel: string
   deleting?: boolean
+  error?: string | null
   onCancel: () => void
   onDelete: () => void
 }) {
@@ -152,6 +156,11 @@ export function DeleteProjectDialog({
         <p id="delete-project-body" className="mt-2 text-sm leading-relaxed text-ink/65">
           {body}
         </p>
+        {error && (
+          <p className="mt-3 text-sm text-clay" role="alert">
+            {error}
+          </p>
+        )}
         <div className="mt-5 flex justify-end gap-2">
           <button
             ref={cancelRef}
