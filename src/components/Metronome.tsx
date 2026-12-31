@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocale } from '../i18n/locale'
+import {
+  clampBpm,
+  DEFAULT_BPM,
+  LOOKAHEAD_SEC,
+  MAX_BPM,
+  METRONOME_BEATS,
+  MIN_BPM,
+  playMetronomeClick,
+  TIMER_MS,
+} from '../lib/metronome'
 import { PauseIcon, PlayIcon } from './icons'
-
-const MIN_BPM = 40
-const MAX_BPM = 220
-const DEFAULT_BPM = 80
-const BEATS = 4
-const LOOKAHEAD_SEC = 0.1
-const TIMER_MS = 25
 
 export function Metronome() {
   const { t } = useLocale()
@@ -37,30 +40,14 @@ export function Metronome() {
     }
   }, [])
 
-  function click(time: number, accent: boolean) {
-    const ctx = ctxRef.current
-    if (!ctx) return
-
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.type = 'square'
-    osc.frequency.setValueAtTime(accent ? 1400 : 900, time)
-    gain.gain.setValueAtTime(accent ? 0.2 : 0.11, time)
-    gain.gain.exponentialRampToValueAtTime(0.001, time + 0.03)
-    osc.connect(gain)
-    gain.connect(ctx.destination)
-    osc.start(time)
-    osc.stop(time + 0.04)
-  }
-
   function pump() {
     const ctx = ctxRef.current
     if (!ctx || !playingRef.current) return
 
     while (nextTimeRef.current < ctx.currentTime + LOOKAHEAD_SEC) {
-      const index = beatIndexRef.current % BEATS
+      const index = beatIndexRef.current % METRONOME_BEATS
       const when = nextTimeRef.current
-      click(when, index === 0)
+      playMetronomeClick(ctx, when, index === 0)
       const delay = Math.max(0, (when - ctx.currentTime) * 1000)
       const run = runRef.current
       window.setTimeout(() => {
@@ -103,11 +90,11 @@ export function Metronome() {
   }
 
   function applyBpm(value: number) {
-    if (!Number.isFinite(value)) {
+    const next = clampBpm(value)
+    if (next === null) {
       setBpmText(String(bpm))
       return
     }
-    const next = Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(value)))
     setBpm(next)
     setBpmText(String(next))
   }
@@ -154,7 +141,7 @@ export function Metronome() {
             </label>
           </div>
           <div className="mt-3 flex gap-2" aria-hidden="true">
-            {Array.from({ length: BEATS }, (_, index) => (
+            {Array.from({ length: METRONOME_BEATS }, (_, index) => (
               <span
                 key={index}
                 className={`size-2.5 rounded-full ${playing && beat === index ? 'bg-amber' : 'bg-line'}`}
