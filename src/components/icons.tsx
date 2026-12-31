@@ -229,6 +229,24 @@ export function PlusIcon() {
   )
 }
 
+export function EmptyFrameIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+      <rect
+        x="2.4"
+        y="2.4"
+        width="9.2"
+        height="9.2"
+        rx="1.4"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeDasharray="2.1 1.6"
+      />
+    </svg>
+  )
+}
+
 export function BackIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">

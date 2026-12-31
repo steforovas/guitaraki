@@ -23,11 +23,14 @@ import {
 import { DeleteProjectDialog, ProjectMenu } from './ProjectMenu'
 import { formatTime } from '../../lib/format'
 import {
+  arrangeBuffer,
   clampRepeatCount,
   clampSelection,
+  clampSlots,
   decodeRecording,
   downloadBlob,
   encodeWav,
+  filledSlots,
   isRecordingSupported,
   mapRecordError,
   MIC_AUDIO,
@@ -35,7 +38,6 @@ import {
   peakFromAnalyser,
   peaksFromBuffer,
   pickRecorderMimeType,
-  repeatBuffer,
   sliceBuffer,
   stopStream,
   type RecordError,
@@ -45,6 +47,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   CloseIcon,
+  EmptyFrameIcon,
   LoopIcon,
   MoreIcon,
   MuteIcon,
@@ -75,6 +78,7 @@ type SessionTrack = {
   volume: number
   muted: boolean
   repeatCount: number
+  slots: boolean[]
   looped: boolean
 }
 
@@ -93,7 +97,7 @@ function mixFingerprint(tracks: SessionTrack[]) {
   return tracks
     .map(
       (track) =>
-        `${track.id}:${track.start}:${track.end}:${track.volume}:${track.muted}:${track.repeatCount}:${track.looped ? 1 : 0}`,
+        `${track.id}:${track.start}:${track.end}:${track.volume}:${track.muted}:${track.slots.map((filled) => (filled ? 1 : 0)).join('')}:${track.looped ? 1 : 0}`,
     )
     .join('|')
 }
@@ -103,13 +107,14 @@ function playbackFromTrim(
   source: AudioBuffer,
   start: number,
   end: number,
-  repeatCount: number,
+  slots: boolean[],
 ) {
-  const copies = clampRepeatCount(repeatCount)
+  const nextSlots = clampSlots(slots)
   const loop = sliceBuffer(ctx, source, start, end)
-  const buffer = repeatBuffer(ctx, loop, copies)
+  const buffer = arrangeBuffer(ctx, loop, nextSlots)
   return {
-    repeatCount: copies,
+    slots: nextSlots,
+    repeatCount: nextSlots.length,
     buffer,
     peaks: peaksFromBuffer(buffer, WAVE_BUCKETS),
     duration: buffer.duration,
@@ -127,53 +132,64 @@ function fillLoopedTracks(ctx: AudioContext, tracks: SessionTrack[]) {
   const timeline = Math.max(...tracks.map((track) => track.duration), 0)
   return tracks.map((track) => {
     if (!track.looped) return track
-    const copies = loopCopiesToCover(track.end - track.start, timeline, track.repeatCount)
-    if (copies === track.repeatCount) return track
+    if (track.slots.some((filled) => !filled)) return track
+    const copies = loopCopiesToCover(track.end - track.start, timeline, track.slots.length)
+    if (copies === track.slots.length) return track
     return {
       ...track,
-      ...playbackFromTrim(ctx, track.source, track.start, track.end, copies),
+      ...playbackFromTrim(ctx, track.source, track.start, track.end, filledSlots(copies)),
     }
   })
 }
 
-function loopLanePeaks(track: SessionTrack) {
-  const copies = Math.max(1, track.repeatCount)
-  if (copies === 1 || track.peaks.length === 0) return track.peaks
-  const size = Math.max(1, Math.round(track.peaks.length / copies))
-  return track.peaks.subarray(0, size)
-}
-
-function tileLoopPeaks(loopPeaks: Float32Array, loopDuration: number, visualDuration: number) {
+function tilePatternPeaks(patternPeaks: Float32Array, patternDuration: number, visualDuration: number) {
   const peaks = new Float32Array(WAVE_BUCKETS)
-  if (loopPeaks.length === 0 || loopDuration <= 0 || visualDuration <= 0) return peaks
+  if (patternPeaks.length === 0 || patternDuration <= 0 || visualDuration <= 0) return peaks
 
   for (let i = 0; i < WAVE_BUCKETS; i += 1) {
     const time = ((i + 0.5) / WAVE_BUCKETS) * visualDuration
-    const loopTime = time % loopDuration
-    const src = Math.min(loopPeaks.length - 1, Math.floor((loopTime / loopDuration) * loopPeaks.length))
-    peaks[i] = loopPeaks[src] ?? 0
+    const patternTime = time % patternDuration
+    const src = Math.min(
+      patternPeaks.length - 1,
+      Math.floor((patternTime / patternDuration) * patternPeaks.length),
+    )
+    peaks[i] = patternPeaks[src] ?? 0
   }
 
   return peaks
+}
+
+function peaksWithoutRepeats(peaks: Float32Array, firstSlotDuration: number, visualDuration: number) {
+  if (peaks.length === 0 || visualDuration <= 0 || firstSlotDuration <= 0) return peaks
+  if (firstSlotDuration >= visualDuration - 1e-6) return peaks
+  const next = new Float32Array(peaks.length)
+  const keep = Math.max(1, Math.round((firstSlotDuration / visualDuration) * peaks.length))
+  next.set(peaks.subarray(0, Math.min(keep, peaks.length)))
+  return next
 }
 
 function liveLoopVisual(track: SessionTrack, timeline: number) {
   const loopDuration = Math.max(0, track.end - track.start)
   if (loopDuration <= 0) {
     return {
-      loopDuration: track.duration / Math.max(1, track.repeatCount),
+      loopDuration: track.duration / Math.max(1, track.slots.length),
       duration: track.duration,
-      repeatCount: track.repeatCount,
+      slots: track.slots,
       peaks: track.peaks,
     }
   }
 
-  const duration = Math.max(timeline, loopDuration)
+  const patternDuration = loopDuration * track.slots.length
+  const duration = Math.max(timeline, patternDuration)
+  const repeats = Math.max(1, Math.ceil(duration / patternDuration - 1e-6))
+  const slots = Array.from({ length: track.slots.length * repeats }, (_, index) => {
+    return track.slots[index % track.slots.length] ?? true
+  })
   return {
     loopDuration,
     duration,
-    repeatCount: Math.max(1, Math.ceil(duration / loopDuration - 1e-6)),
-    peaks: tileLoopPeaks(loopLanePeaks(track), loopDuration, duration),
+    slots,
+    peaks: tilePatternPeaks(track.peaks, patternDuration, duration),
   }
 }
 
@@ -213,6 +229,7 @@ async function sessionTracksFromAudio(
     volume: number
     muted: boolean
     repeatCount?: number
+    slots?: boolean[]
     looped?: boolean
   }[],
 ) {
@@ -221,7 +238,13 @@ async function sessionTracksFromAudio(
     const source = await decodeRecording(ctx, item.blob)
     const start = Math.min(Math.max(0, item.start), source.duration)
     const end = Math.min(source.duration, Math.max(start + 0.2, item.end))
-    const playback = playbackFromTrim(ctx, source, start, end, item.repeatCount ?? 1)
+    const playback = playbackFromTrim(
+      ctx,
+      source,
+      start,
+      end,
+      clampSlots(item.slots, item.repeatCount ?? 1),
+    )
     next.push({
       id: item.id,
       name: item.name?.trim() ? item.name.trim() : null,
@@ -295,6 +318,7 @@ export function CreateBackingView() {
   const [recordMenuOpen, setRecordMenuOpen] = useState(false)
   const [recordMuted, setRecordMuted] = useState(false)
   const [trackMenuId, setTrackMenuId] = useState<string | null>(null)
+  const [addSlotTrackId, setAddSlotTrackId] = useState<string | null>(null)
   const [historyLength, setHistoryLength] = useState(() => peekHeldHistory(routeProjectId)?.length ?? 0)
 
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -440,6 +464,7 @@ export function CreateBackingView() {
             volume: track.volume,
             muted: track.muted,
             repeatCount: track.repeatCount,
+            slots: track.slots,
             looped: track.looped,
           })),
         )
@@ -488,6 +513,7 @@ export function CreateBackingView() {
           volume: track.volume,
           muted: track.muted,
           repeatCount: track.repeatCount,
+          slots: track.slots,
           looped: track.looped,
         })),
       )
@@ -728,7 +754,7 @@ export function CreateBackingView() {
 
     function onPointer(event: PointerEvent) {
       const target = event.target
-      if (target instanceof HTMLElement && target.closest('[data-track-menu]')) return
+      if (target instanceof Element && target.closest('[data-track-menu]')) return
       setTrackMenuId(null)
     }
 
@@ -744,6 +770,28 @@ export function CreateBackingView() {
       document.removeEventListener('keydown', onKey)
     }
   }, [trackMenuId])
+
+  useEffect(() => {
+    if (!addSlotTrackId) return
+
+    function onPointer(event: PointerEvent) {
+      const target = event.target
+      if (target instanceof Element && target.closest('[data-add-slot]')) return
+      setAddSlotTrackId(null)
+    }
+
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      setAddSlotTrackId(null)
+    }
+
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [addSlotTrackId])
 
   function ensureContext() {
     const ctx = ctxRef.current ?? new AudioContext()
@@ -801,7 +849,7 @@ export function CreateBackingView() {
   }
 
   function cloneTracks(current: SessionTrack[]) {
-    return current.map((track) => ({ ...track }))
+    return current.map((track) => ({ ...track, slots: [...track.slots] }))
   }
 
   function pushHistory() {
@@ -816,6 +864,7 @@ export function CreateBackingView() {
     stopAllPlayback()
     cancelTrackEdit()
     setTrackMenuId(null)
+    setAddSlotTrackId(null)
 
     const previous = historyRef.current[historyRef.current.length - 1]
     historyRef.current = historyRef.current.slice(0, -1)
@@ -908,6 +957,7 @@ export function CreateBackingView() {
   async function startRecording(monitor = true) {
     if (phaseRef.current !== 'idle') return
     setRecordMenuOpen(false)
+    setAddSlotTrackId(null)
     setError(null)
     cancelTrackEdit()
     if (monitor) stopAllPlayback()
@@ -1118,7 +1168,7 @@ export function CreateBackingView() {
     stopAllPlayback()
     pushHistory()
     const ctx = ensureContext()
-    const playback = playbackFromTrim(ctx, buffer, startRef.current, endRef.current, 1)
+    const playback = playbackFromTrim(ctx, buffer, startRef.current, endRef.current, filledSlots(1))
     const next: SessionTrack = {
       id: crypto.randomUUID(),
       name: null,
@@ -1232,7 +1282,7 @@ export function CreateBackingView() {
         },
         startAt,
         overdubMutedRef.current,
-        recording && track.looped ? sliceBuffer(ctx, track.source, track.start, track.end) : undefined,
+        recording && track.looped ? track.buffer : undefined,
       ),
     )
     trackVoicesRef.current = voices
@@ -1529,7 +1579,7 @@ export function CreateBackingView() {
           ...track,
           start,
           end,
-          ...playbackFromTrim(ctx, track.source, start, end, track.repeatCount),
+          ...playbackFromTrim(ctx, track.source, start, end, track.slots),
         }
       })
       tracksRef.current = next
@@ -1559,6 +1609,7 @@ export function CreateBackingView() {
   function startTrackEdit(track: SessionTrack) {
     stopAllPlayback()
     setTrackMenuId(null)
+    setAddSlotTrackId(null)
     if (editingTrackIdRef.current === track.id) return
     cancelTrackEdit()
     editingTrackIdRef.current = track.id
@@ -1573,6 +1624,7 @@ export function CreateBackingView() {
     if (saving || deleting) return
     stopAllPlayback()
     setTrackMenuId(null)
+    setAddSlotTrackId(null)
     if (editingTrackIdRef.current === id) cancelTrackEdit()
 
     if (projectId) {
@@ -1600,21 +1652,28 @@ export function CreateBackingView() {
     })
   }
 
-  function setTrackRepeatCount(id: string, repeatCount: number) {
+  function setTrackSlots(id: string, slots: boolean[]) {
     if (phaseRef.current === 'recording' || phaseRef.current === 'decoding') return
     stopAllPlayback()
     if (editingTrackIdRef.current === id) cancelTrackEdit()
+    setAddSlotTrackId(null)
     const ctx = ensureContext()
-    const copies = clampRepeatCount(repeatCount)
+    const nextSlots = clampSlots(slots)
     const currentTrack = tracksRef.current.find((track) => track.id === id)
-    if (currentTrack && currentTrack.repeatCount === copies) return
+    if (
+      currentTrack &&
+      currentTrack.slots.length === nextSlots.length &&
+      currentTrack.slots.every((filled, index) => filled === nextSlots[index])
+    ) {
+      return
+    }
     pushHistory()
     setTracks((current) => {
       const next = current.map((track) => {
         if (track.id !== id) return track
         return {
           ...track,
-          ...playbackFromTrim(ctx, track.source, track.start, track.end, copies),
+          ...playbackFromTrim(ctx, track.source, track.start, track.end, nextSlots),
         }
       })
       tracksRef.current = next
@@ -1622,6 +1681,32 @@ export function CreateBackingView() {
       return next
     })
     setSaveNotice(null)
+  }
+
+  function appendTrackSlot(id: string, filled: boolean) {
+    const track = tracksRef.current.find((item) => item.id === id)
+    if (!track) return
+    setTrackSlots(id, [...track.slots, filled])
+  }
+
+  function setTrackSlotFilled(id: string, index: number, filled: boolean) {
+    if (index <= 0) return
+    const track = tracksRef.current.find((item) => item.id === id)
+    if (!track || index >= track.slots.length) return
+    setTrackSlots(
+      id,
+      track.slots.map((slot, slotIndex) => (slotIndex === index ? filled : slot)),
+    )
+  }
+
+  function removeTrackSlot(id: string, index: number) {
+    if (index <= 0) return
+    const track = tracksRef.current.find((item) => item.id === id)
+    if (!track || index >= track.slots.length) return
+    setTrackSlots(
+      id,
+      track.slots.filter((_, slotIndex) => slotIndex !== index),
+    )
   }
 
   function toggleTrackLoop(id: string) {
@@ -2118,14 +2203,15 @@ export function CreateBackingView() {
                 const timelineDuration = mixTimeline
                 const liveLoop = phase === 'recording' && track.looped && !editing
                 const liveVisual = liveLoop ? liveLoopVisual(track, timelineDuration) : null
-                const shownPeaks = editing ? track.sourcePeaks : (liveVisual?.peaks ?? track.peaks)
                 const shownDuration = editing ? track.sourceDuration : (liveVisual?.duration ?? track.duration)
-                const shownRepeatCount = liveVisual?.repeatCount ?? track.repeatCount
-                const shownLoopDuration = liveVisual?.loopDuration ?? track.duration / track.repeatCount
-                const canAddCopy = track.duration < timelineDuration - 0.01 || track.looped
+                const shownSlots = liveVisual?.slots ?? track.slots
+                const shownLoopDuration = liveVisual?.loopDuration ?? track.duration / track.slots.length
+                const shownPeaks = editing
+                  ? track.sourcePeaks
+                  : peaksWithoutRepeats(liveVisual?.peaks ?? track.peaks, shownLoopDuration, shownDuration)
                 const editTimelineDuration = !editing
                   ? timelineDuration
-                  : track.repeatCount > 1
+                  : track.slots.length > 1
                     ? Math.max(timelineDuration, track.sourceDuration)
                     : track.sourceDuration
                 return (
@@ -2197,7 +2283,10 @@ export function CreateBackingView() {
                                 aria-haspopup="menu"
                                 aria-expanded={trackMenuId === track.id}
                                 disabled={saving || deleting}
-                                onClick={() => setTrackMenuId((current) => (current === track.id ? null : track.id))}
+                                onClick={() => {
+                                  setAddSlotTrackId(null)
+                                  setTrackMenuId((current) => (current === track.id ? null : track.id))
+                                }}
                                 className="grid size-6 place-items-center rounded-full border border-line bg-sand text-ink transition-colors hover:border-ink/30 disabled:opacity-40 [&_svg]:size-3"
                               >
                                 <MoreIcon />
@@ -2274,6 +2363,7 @@ export function CreateBackingView() {
                           duration={shownDuration}
                           timelineDuration={editTimelineDuration}
                           playheadTime={editing ? 0 : mixTime}
+                          hidePlayhead={!editing && shownSlots.length > 1}
                           seekLabel={t.seekWaveform}
                           editing={editing}
                           trimStart={editStart}
@@ -2284,19 +2374,22 @@ export function CreateBackingView() {
                           onTrim={moveTrackHandle}
                         />
                         {!editing &&
-                          shownRepeatCount > 1 &&
-                          Array.from({ length: shownRepeatCount - 1 }, (_, index) => {
-                            const copy = index + 1
+                          shownSlots.length > 1 &&
+                          shownSlots.map((filled, copy) => {
+                            if (copy === 0) return null
                             const loopDuration = shownLoopDuration
                             const copyStart = copy * loopDuration
                             const copyLength = Math.min(loopDuration, Math.max(0, shownDuration - copyStart))
                             if (copyLength <= 0) return null
                             const left = (copyStart / timelineDuration) * 100
                             const width = (copyLength / timelineDuration) * 100
+                            const canEditSlot = phase === 'idle' && copy < track.slots.length
                             return (
                               <div
                                 key={`${track.id}-copy-${copy}`}
-                                className="group/copy absolute inset-y-1 z-[1] rounded-md border border-dashed border-clay/50 bg-amber/10"
+                                className={`group/copy absolute inset-y-1 z-[1] rounded-md border border-dashed ${
+                                  filled ? 'border-clay/50 bg-paper' : 'border-ink/25 bg-paper/40'
+                                }`}
                                 style={{
                                   left: `calc(${left}% + 0.12rem)`,
                                   width: `calc(${width}% - 0.24rem)`,
@@ -2310,33 +2403,90 @@ export function CreateBackingView() {
                                   void seekMix(ratio * timelineDuration)
                                 }}
                               >
-                                {phase === 'idle' && (
-                                  <button
-                                    type="button"
-                                    onPointerDown={(event) => event.stopPropagation()}
-                                    onClick={() => setTrackRepeatCount(track.id, track.repeatCount - 1)}
-                                    disabled={saving}
-                                    aria-label={`${t.removeLoopCopy} ${label}`}
-                                    className="absolute top-1 right-1 z-10 grid size-6 place-items-center rounded-full border border-line bg-paper/90 text-ink opacity-0 shadow-sm transition-opacity pointer-events-none hover:border-ink/30 group-hover/copy:pointer-events-auto group-hover/copy:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 disabled:opacity-40 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100 [&_svg]:size-3"
-                                  >
-                                    <CloseIcon />
-                                  </button>
+                                <span className="pointer-events-none absolute inset-0 grid place-items-center px-1 text-center text-[11px] leading-none text-ink/70">
+                                  {filled ? t.repeatFrame : t.pauseFrame}
+                                </span>
+                                {canEditSlot && (
+                                  <div className="absolute top-1 right-1 z-10 flex gap-1 opacity-0 transition-opacity pointer-events-none group-hover/copy:pointer-events-auto group-hover/copy:opacity-100 group-focus-within/copy:pointer-events-auto group-focus-within/copy:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
+                                    {filled ? (
+                                      <button
+                                        type="button"
+                                        onPointerDown={(event) => event.stopPropagation()}
+                                        onClick={() => setTrackSlotFilled(track.id, copy, false)}
+                                        disabled={saving}
+                                        aria-label={`${t.leaveFrameEmpty} ${label}`}
+                                        className="grid size-6 place-items-center rounded-full border border-line bg-paper/90 text-ink shadow-sm hover:border-ink/30 disabled:opacity-40 [&_svg]:size-3"
+                                      >
+                                        <EmptyFrameIcon />
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onPointerDown={(event) => event.stopPropagation()}
+                                        onClick={() => setTrackSlotFilled(track.id, copy, true)}
+                                        disabled={saving}
+                                        aria-label={`${t.fillEmptyFrame} ${label}`}
+                                        className="grid size-6 place-items-center rounded-full border border-line bg-paper/90 text-ink shadow-sm hover:border-ink/30 disabled:opacity-40 [&_svg]:size-3"
+                                      >
+                                        <PlusIcon />
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onPointerDown={(event) => event.stopPropagation()}
+                                      onClick={() => removeTrackSlot(track.id, copy)}
+                                      disabled={saving}
+                                      aria-label={`${t.removeLoopCopy} ${label}`}
+                                      className="grid size-6 place-items-center rounded-full border border-line bg-paper/90 text-ink shadow-sm hover:border-ink/30 disabled:opacity-40 [&_svg]:size-3"
+                                    >
+                                      <CloseIcon />
+                                    </button>
+                                  </div>
                                 )}
                               </div>
                             )
                           })}
                       </div>
-                      <div className="flex w-8 shrink-0 items-center justify-center sm:w-9">
-                        {!editing && phase === 'idle' && canAddCopy && (
+                      <div
+                        className="flex w-8 shrink-0 flex-col items-center justify-center gap-1 sm:w-9"
+                        data-add-slot=""
+                      >
+                        {!editing && phase === 'idle' && addSlotTrackId !== track.id && (
                           <button
                             type="button"
-                            onClick={() => setTrackRepeatCount(track.id, track.repeatCount + 1)}
+                            onClick={() => {
+                              setTrackMenuId(null)
+                              setAddSlotTrackId(track.id)
+                            }}
                             disabled={saving}
-                            aria-label={`${t.addLoopCopy} ${label}`}
+                            aria-expanded={false}
+                            aria-label={`${t.addTrackFrame} ${label}`}
                             className="grid size-7 place-items-center rounded-full border border-dashed border-ink/20 bg-sand/70 text-ink/60 transition-colors hover:border-ink/35 hover:bg-sand hover:text-ink/80 disabled:opacity-40 [&_svg]:size-3.5"
                           >
                             <PlusIcon />
                           </button>
+                        )}
+                        {!editing && phase === 'idle' && addSlotTrackId === track.id && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => appendTrackSlot(track.id, true)}
+                              disabled={saving}
+                              aria-label={`${t.addLoopCopy} ${label}`}
+                              className="grid size-7 place-items-center rounded-full border border-dashed border-ink/20 bg-sand/70 text-ink/60 transition-colors hover:border-ink/35 hover:bg-sand hover:text-ink/80 disabled:opacity-40 [&_svg]:size-3.5"
+                            >
+                              <LoopIcon />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => appendTrackSlot(track.id, false)}
+                              disabled={saving}
+                              aria-label={`${t.addEmptyFrame} ${label}`}
+                              className="grid size-7 place-items-center rounded-full border border-dashed border-ink/20 bg-sand/70 text-ink/60 transition-colors hover:border-ink/35 hover:bg-sand hover:text-ink/80 disabled:opacity-40 [&_svg]:size-3.5"
+                            >
+                              <EmptyFrameIcon />
+                            </button>
+                          </>
                         )}
                       </div>
                     </article>
@@ -2933,6 +3083,7 @@ function TrackWaveform({
   duration,
   timelineDuration,
   playheadTime,
+  hidePlayhead = false,
   seekLabel,
   editing = false,
   trimStart = 0,
@@ -2946,6 +3097,7 @@ function TrackWaveform({
   duration: number
   timelineDuration: number
   playheadTime: number
+  hidePlayhead?: boolean
   seekLabel: string
   editing?: boolean
   trimStart?: number
@@ -2978,7 +3130,7 @@ function TrackWaveform({
       drawWaveform(canvas, peaks, {
         startRatio,
         endRatio,
-        playheadRatio: editing || timelineDuration <= 0 ? null : Math.min(1, playheadTime / timelineDuration),
+        playheadRatio: editing || hidePlayhead || timelineDuration <= 0 ? null : Math.min(1, playheadTime / timelineDuration),
         dimOutside: editing,
         contentRatio,
       })
@@ -2988,7 +3140,7 @@ function TrackWaveform({
     const observer = new ResizeObserver(draw)
     observer.observe(wrap)
     return () => observer.disconnect()
-  }, [peaks, duration, timelineDuration, playheadTime, editing, trimStart, trimEnd])
+  }, [peaks, duration, timelineDuration, playheadTime, hidePlayhead, editing, trimStart, trimEnd])
 
   function timeFromClientX(clientX: number) {
     const wrap = wrapRef.current
@@ -3074,6 +3226,13 @@ function TrackWaveform({
           />
         ))}
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
+      {hidePlayhead && timelineDuration > 0 && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 z-[2] w-px bg-clay"
+          style={{ left: `${Math.min(100, Math.max(0, (playheadTime / timelineDuration) * 100))}%` }}
+        />
+      )}
       {editing && startLabel && endLabel && (
         <>
           <TrimHandle
@@ -3189,8 +3348,10 @@ function drawWaveform(
   const barWidth = Math.max(1.2, (contentWidth / peaks.length) * 0.72)
 
   for (let i = 0; i < peaks.length; i += 1) {
+    const peak = peaks[i] ?? 0
+    if (peak <= 0) continue
     const x = (i / peaks.length) * contentWidth
-    const amp = Math.max(1.5, (peaks[i] ?? 0) * (height * 0.82))
+    const amp = Math.max(1.5, peak * (height * 0.82))
     const inside = !options.dimOutside || (x + barWidth >= startX && x <= endX)
     ctx.fillStyle = inside ? '#1a1816' : 'rgba(26, 24, 22, 0.22)'
     ctx.fillRect(x, mid - amp / 2, barWidth, amp)

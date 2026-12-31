@@ -38,6 +38,7 @@ export type SessionTrackInput = {
   volume: number
   muted: boolean
   repeatCount: number
+  slots: boolean[]
   looped: boolean
 }
 
@@ -50,6 +51,7 @@ export type LoadedTrack = {
   volume: number
   muted: boolean
   repeatCount: number
+  slots: boolean[]
   looped: boolean
 }
 
@@ -69,6 +71,7 @@ export type StashedTrack = {
   volume: number
   muted: boolean
   repeatCount: number
+  slots: boolean[]
   looped: boolean
 }
 
@@ -96,12 +99,20 @@ type TrackRow = {
   muted: boolean
   storage_path: string
   repeat_count?: number | null
+  slots?: boolean[] | null
   looped?: boolean | null
 }
 
 function repeatCountFromRow(value: number | null | undefined) {
   if (!Number.isFinite(value) || value == null || value < 1) return 1
   return Math.floor(value)
+}
+
+function slotsFromRow(slots: boolean[] | null | undefined, repeatCount: number) {
+  if (!Array.isArray(slots) || slots.length === 0) {
+    return Array.from({ length: repeatCount }, () => true)
+  }
+  return slots.map((filled, index) => (index === 0 ? true : Boolean(filled)))
 }
 
 function trackPath(userId: string, projectId: string, trackId: string, ext: string) {
@@ -189,6 +200,7 @@ export async function stashFromTracks(
       volume: track.volume,
       muted: track.muted,
       repeatCount: track.repeatCount,
+      slots: track.slots,
       looped: Boolean(track.looped),
     })
   }
@@ -241,11 +253,19 @@ export async function loadCreateProject(projectId: string): Promise<LoadedProjec
   const { data: project, error: projectError } = projectResult
   if (projectError || !project) return null
 
-  const loopedTracks = await supabase
+  const slottedTracks = await supabase
     .from('create_tracks')
-    .select('id, position, name, start_sec, end_sec, volume, muted, storage_path, repeat_count, looped')
+    .select('id, position, name, start_sec, end_sec, volume, muted, storage_path, repeat_count, looped, slots')
     .eq('project_id', projectId)
     .order('position', { ascending: true })
+
+  const loopedTracks = slottedTracks.error
+    ? await supabase
+        .from('create_tracks')
+        .select('id, position, name, start_sec, end_sec, volume, muted, storage_path, repeat_count, looped')
+        .eq('project_id', projectId)
+        .order('position', { ascending: true })
+    : slottedTracks
 
   const repeatedTracks = loopedTracks.error
     ? await supabase
@@ -291,6 +311,7 @@ export async function loadCreateProject(projectId: string): Promise<LoadedProjec
       volume: row.volume,
       muted: row.muted,
       repeatCount: repeatCountFromRow(row.repeat_count),
+      slots: slotsFromRow(row.slots, repeatCountFromRow(row.repeat_count)),
       looped: Boolean(row.looped),
     })
   }
@@ -365,7 +386,8 @@ export async function saveCreateProject({
       end_sec: track.end,
       volume: track.volume,
       muted: track.muted,
-      repeat_count: track.repeatCount,
+      repeat_count: track.slots.length,
+      slots: track.slots,
       looped: track.looped,
       storage_path: storagePath,
     })

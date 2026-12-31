@@ -21,13 +21,21 @@ create table if not exists public.create_tracks (
   muted boolean not null default false,
   storage_path text not null,
   repeat_count integer not null default 1,
-  looped boolean not null default false
+  looped boolean not null default false,
+  slots boolean[] not null default '{true}'
 );
 
 alter table public.create_tracks add column if not exists name text;
 alter table public.create_projects add column if not exists notes text not null default '';
 alter table public.create_tracks add column if not exists repeat_count integer not null default 1;
 alter table public.create_tracks add column if not exists looped boolean not null default false;
+alter table public.create_tracks add column if not exists slots boolean[] not null default '{true}';
+
+update public.create_tracks
+set slots = array_fill(true, array[greatest(repeat_count, 1)])
+where coalesce(array_length(slots, 1), 0) = 1
+  and repeat_count > 1
+  and slots = '{true}';
 
 do $$
 begin

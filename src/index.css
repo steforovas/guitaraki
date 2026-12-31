@@ -64,6 +64,10 @@
   text-align: left;
 }
 
+button svg {
+  pointer-events: none;
+}
+
 .recording-dots::after {
   content: '.';
   animation: recording-dots 1.2s steps(1, end) infinite;

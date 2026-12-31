@@ -31,6 +31,7 @@ A simple way to learn music. React + Vite + TypeScript. Bilingual English / Gree
 | **Saved backing track** | A logged-in user's saved Create session. Listed on Practice under **Your backing tracks**. Greek: Τα projects σου. |
 | **Notes** | Collapsible free-text section at the bottom of a Create project. Click the textarea to edit. Greek: Σημειώσεις. |
 | **Track** | An audio piece inside a song project (`src/data/project.ts`): backing or riff. |
-| **Track loop** | Small loop-icon toggle on a Create track. Off by default (one take). On: the track card has a dashed `sea` border and the track keeps playing while the next take is recorded. While recording, looped lanes show those live repeats on the timeline. After that take is kept, looped tracks add only the whole repeats that fit the timeline. Hover: **Mark the track as a loop**. |
+| **Track loop** | Small loop-icon toggle on a Create track. Off by default (one take). On: the track card has a dashed `sea` border and the track keeps playing while the next take is recorded. While recording, looped lanes show the arranged boxes, including empty frames, and loop that pattern if the new take runs longer. After that take is kept, looped tracks add only the whole filled repeats that fit the timeline, unless the track already has empty frames. Hover: **Mark the track as a loop**. |
+| **Empty frame** | Same-length box on a Create track that plays as a pause. Extra boxes can stay empty, be filled later with the take, or be followed by more repeats. Greek: Κενό πλαίσιο. |
 | **Tag** | Free-text topic id on songs/riffs (`pentatonic`, `arpeggio`). Localized for display only. |
 | **Locale** | `en` \| `el`, persisted as `guitaraki-locale`. |

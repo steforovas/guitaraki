@@ -49,20 +49,38 @@ export function clampRepeatCount(value: number | undefined) {
   return Math.floor(value)
 }
 
-export function repeatBuffer(ctx: AudioContext, buffer: AudioBuffer, count: number) {
-  const copies = clampRepeatCount(count)
-  if (copies === 1) return buffer
+export function filledSlots(count: number | undefined) {
+  return Array.from({ length: clampRepeatCount(count) }, () => true)
+}
 
-  const repeated = ctx.createBuffer(buffer.numberOfChannels, buffer.length * copies, buffer.sampleRate)
+export function clampSlots(slots: boolean[] | null | undefined, fallbackCount = 1) {
+  if (!slots || slots.length === 0) return filledSlots(fallbackCount)
+  return slots.map((filled, index) => (index === 0 ? true : Boolean(filled)))
+}
+
+export function arrangeBuffer(ctx: AudioContext, buffer: AudioBuffer, slots: boolean[]) {
+  const boxes = clampSlots(slots)
+  if (boxes.length === 1 && boxes[0]) return buffer
+
+  const arranged = ctx.createBuffer(
+    buffer.numberOfChannels,
+    buffer.length * boxes.length,
+    buffer.sampleRate,
+  )
   for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
     const source = buffer.getChannelData(channel)
-    const dest = repeated.getChannelData(channel)
-    for (let copy = 0; copy < copies; copy += 1) {
+    const dest = arranged.getChannelData(channel)
+    for (let copy = 0; copy < boxes.length; copy += 1) {
+      if (!boxes[copy]) continue
       dest.set(source, copy * buffer.length)
     }
   }
 
-  return repeated
+  return arranged
+}
+
+export function repeatBuffer(ctx: AudioContext, buffer: AudioBuffer, count: number) {
+  return arrangeBuffer(ctx, buffer, filledSlots(count))
 }
 
 export function peaksFromBuffer(buffer: AudioBuffer, buckets: number) {
